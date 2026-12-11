@@ -96,3 +96,129 @@ class AVLTree:
             return self._rotate_left(node)
 
         return node
+
+    def insert(self, key):
+        """Insert a key into the AVL tree; duplicate keys are ignored."""
+        self.root = self._insert_recursive(self.root, key)
+
+    def _insert_recursive(self, current, key):
+        if current is None:
+            return AVLNode(key)
+
+        if key < current.key:
+            current.left = self._insert_recursive(current.left, key)
+        elif key > current.key:
+            current.right = self._insert_recursive(current.right, key)
+        else:
+            # Equal keys are ignored to satisfy the unique-key policy.
+            return current
+
+        self._update_height(current)
+        return self._rebalance(current)
+
+    def search(self, key):
+        """Return True if key exists in the AVL tree, otherwise False."""
+        return self._search_recursive(self.root, key)
+
+    def _search_recursive(self, current, key):
+        if current is None:
+            return False
+
+        if current.key == key:
+            return True
+
+        if key < current.key:
+            return self._search_recursive(current.left, key)
+
+        return self._search_recursive(current.right, key)
+
+    def inorder(self):
+        """Return all keys in sorted (inorder) order."""
+        result = []
+        self._inorder_recursive(self.root, result)
+        return result
+
+    def _inorder_recursive(self, current, result):
+        if current is None:
+            return
+
+        self._inorder_recursive(current.left, result)
+        result.append(current.key)
+        self._inorder_recursive(current.right, result)
+
+    def _find_min(self, current):
+        while current.left is not None:
+            current = current.left
+
+        return current
+
+    def delete(self, key):
+        """Delete key from the AVL tree if present and rebalance."""
+        self.root = self._delete_recursive(self.root, key)
+
+    def _delete_recursive(self, current, key):
+        if current is None:
+            return None
+
+        if key < current.key:
+            current.left = self._delete_recursive(current.left, key)
+        elif key > current.key:
+            current.right = self._delete_recursive(current.right, key)
+        else:
+            # Case 1: Leaf node
+            if current.left is None and current.right is None:
+                return None
+
+            # Case 2: Node has only a right child
+            if current.left is None:
+                return current.right
+
+            # Case 2: Node has only a left child
+            if current.right is None:
+                return current.left
+
+            # Case 3: Node has two children — replace with inorder successor
+            successor = self._find_min(current.right)
+            current.key = successor.key
+            current.right = self._delete_recursive(current.right, successor.key)
+
+        self._update_height(current)
+        return self._rebalance(current)
+
+    def is_valid(self):
+        """Verify strict BST ordering, cached heights, and AVL balance (-1..1)."""
+        valid, _ = self._is_valid_recursive(self.root, None, None)
+        return valid
+
+    def _is_valid_recursive(self, current, min_value, max_value):
+        if current is None:
+            return True, 0
+
+        if min_value is not None and current.key <= min_value:
+            return False, 0
+
+        if max_value is not None and current.key >= max_value:
+            return False, 0
+
+        left_valid, left_height = self._is_valid_recursive(
+            current.left, min_value, current.key
+        )
+        if not left_valid:
+            return False, 0
+
+        right_valid, right_height = self._is_valid_recursive(
+            current.right, current.key, max_value
+        )
+        if not right_valid:
+            return False, 0
+
+        expected_height = 1 + max(left_height, right_height)
+        if current.height != expected_height:
+            return False, 0
+
+        balance = left_height - right_height
+        if balance < -1 or balance > 1:
+            return False, 0
+
+        return True, expected_height
+
