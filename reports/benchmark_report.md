@@ -8,7 +8,7 @@
 
 ## 1. Introduction and Problem Definition
 
-Ordered record indexes must support three core operations dynamically: inserting new records, removing obsolete records, and looking up keys by value. When keys arrive in uniformly random order, an ordinary Binary Search Tree (BST) naturally maintains logarithmic depth and achieves `O(log n)` expected time per operation. However, real-world index keys frequently arrive in sorted or nearly sorted order—for example, sequential invoice numbers, monotonically increasing timestamps, or batch database exports. Under sorted arrival, an unbalanced BST degrades into a skewed chain of height `n`, turning `n` insertions or lookups into `Θ(n²)` work.
+Ordered record indexes must support three core operations dynamically: inserting new records, removing obsolete records, and looking up keys by value. An ordinary Binary Search Tree (BST) typically achieves expected `O(log n)` performance under random insertion order, but can degrade to `O(n)` per operation under adversarial sorted insertion. Real-world index keys frequently arrive in sorted or nearly sorted order—for example, sequential invoice numbers, monotonically increasing timestamps, or batch database exports—causing an unbalanced BST to skew into a chain of height `n` and turning `n` insertions or lookups into `Θ(n²)` work.
 
 This report empirically compares an ordinary recursive BST baseline against a self-balancing AVL tree across random, ascending sorted, descending sorted, and mixed operation workloads. The goal is to evaluate not only runtime speedup on adversarial inputs, but also height containment, `tracemalloc` memory overhead, constant-factor costs on random workloads, and recursion-depth limitations in Python.
 
@@ -63,7 +63,7 @@ All operation lists were generated prior to starting `time.perf_counter()` so RN
 
 Before and alongside benchmarking, the automated `unittest` suite verified every structural invariant and edge case:
 
-- **Unit Test Suite (`python3 -m unittest discover -s tests -v`):** **43 passed, 0 failed** (`17` tests in `tests/test_bst.py` and `26` tests in `tests/test_avl.py`).
+- **Unit Test Suite (`python3 -m unittest discover -s tests -v`):** **43 passed, 0 failed** (`21` BST tests in `tests/test_bst.py` and `22` AVL tests in `tests/test_avl.py`).
 - **Covered Edge Cases:** Empty tree, single-node tree, duplicate insertions ignored, missing-key search and deletion, leaf deletion, one-child (left-only and right-only) deletion, two-child deletion (root and non-root), root deletion across all child counts, sorted/reverse-sorted chains, zigzag LR/RL sequences, cascading deletion rotations, and invalid-tree rejection (bad ordering, stale cached height, violated balance factor).
 - **Per-Operation Oracle Checks:** Dedicated randomized sequences of 150–200 mixed operations compared `search()` and `inorder()` against Python's `set` after every single operation, asserting `is_valid()` at every step.
 - **Benchmark Correctness:** Every benchmark configuration that completed without `RecursionError` reported `PASS` against both `is_valid()` and the `set` oracle (`reports/benchmark_results.csv`).
@@ -146,10 +146,12 @@ All numbers below are directly measured outputs saved in `reports/benchmark_resu
 
 ## 10. Limitations
 
-1. **CPython Recursion Depth (`1000`):** Keeping standard recursive implementations without altering `sys.setrecursionlimit()` prevents unbalanced BST from scaling past ~990 sorted keys. Converting `BST` to iterative traversal would prevent `RecursionError`, though BST would still suffer `Θ(n²)` runtime.
-2. **In-Memory Integer Keys Only:** Benchmarks evaluated integer keys (`int`) in memory (`N <= 5000`). Larger payloads or disk-backed B-Trees were outside scope.
-3. **Random-Key Mixed Workload:** The `mixed` workload used uniform random keys; a mixed stream containing sorted sub-sequences (e.g., timestamp bursts plus random deletes) would degrade BST much further than shown in Table 1.
-4. **Python Interpreter Constant Factors:** Per-node Python attribute access and recursive method calls exaggerate constant-factor overhead compared to compiled C/C++ implementations.
+1. **Whole-Workload Timing:** Reported runtimes measure complete workloads (build plus lookups, or pre-population plus mixed operations), not isolated per-operation insertion, deletion, and search timings.
+2. **Limited Trial Count:** Five trials per configuration provide a useful coursework comparison across workloads and sizes, but offer limited statistical confidence for tighter variance estimates.
+3. **No Separate Warm-Up Runs:** Measurements do not exclude an initial warm-up run, so minor first-run interpreter or CPU cache effects can be present in raw trial timings (partially mitigated by reporting the median).
+4. **Traced Allocations vs. Physical Footprint (`tracemalloc`):** `tracemalloc` measures traced Python object allocations within the benchmarked block rather than the complete physical memory footprint (RSS) of the interpreter process.
+5. **CPython Recursion Depth (`1000`):** Keeping standard recursive implementations without altering `sys.setrecursionlimit()` prevents unbalanced BST from scaling past ~990 sorted keys. Converting `BST` to iterative traversal would prevent `RecursionError`, though BST would still suffer `Θ(n²)` runtime.
+6. **In-Memory Integer Keys & Uniform Mixed Stream:** Benchmarks evaluated integer keys (`int`) in memory (`N <= 5000`), and the `mixed` workload used uniform random keys; a mixed stream containing sorted bursts would degrade BST further than Table 1 shows.
 
 ---
 
@@ -157,6 +159,6 @@ All numbers below are directly measured outputs saved in `reports/benchmark_resu
 
 The experiments confirm the core thesis of Case Study 37: an unbalanced BST is simple and slightly faster (`~2.7x–3.1x`) when input keys are strictly random, because it avoids height tracking and rotations. However, that advantage vanishes immediately under sorted or adversarial arrival: by `N = 800`, BST degrades to height `800` and runs `13x–15x` slower than AVL, and by `N = 2000` recursive BST collapses with `RecursionError`.
 
-Meanwhile, the AVL tree preserves strict balance (`|BF| <= 1`) across all workloads, holds height at `13–15` even at `N = 5000`, runs in consistent `~10 ms` regardless of input ordering, and adds only `~8.3%` memory overhead.
+Meanwhile, the AVL tree preserves strict balance (`|BF| <= 1`) across all workloads, holds height at `13–15` even at `N = 5000`, runs in consistent `~10 ms` regardless of input ordering, and adds only `~8.3%` traced Python allocation overhead.
 
-**Recommendation:** For any general-purpose record index where arrival order cannot be guaranteed random—especially indexes receiving sequential IDs or time-ordered keys—**use a self-balancing tree (AVL for lookup-heavy indexes, or Red-Black when frequent writes dominate)** rather than an unbalanced BST.
+**Recommendation:** For any general-purpose record index where arrival order cannot be guaranteed random—especially indexes receiving sequential IDs or time-ordered keys—**use a self-balancing tree rather than an unbalanced BST**. Between balanced alternatives, AVL's tighter worst-case height bound (`<= 1.44 * log₂(n + 2)`) can benefit lookup-heavy workloads, while Red-Black trees can be advantageous for write-heavy workloads; actual runtime performance depends on implementation overhead and workload characteristics.

@@ -2,7 +2,7 @@
 
 ## 1. Problem Definition
 
-A dynamic record index receives an online stream of search, insertion, and deletion operations over comparable integer keys. An ordinary Binary Search Tree (BST) provides efficient `O(log n)` operations only when keys arrive in near-random order. When keys arrive in ascending or descending sorted order (for example, sequential timestamps or auto-incrementing record IDs), an unbalanced BST degenerates into a singly linked chain of height `n`, collapsing operation latency to `Θ(n)` per query and `Θ(n²)` for building an index of size `n`.
+A dynamic record index receives an online stream of search, insertion, and deletion operations over comparable integer keys. An ordinary Binary Search Tree (BST) typically achieves expected `O(log n)` performance under random insertion order, but can degrade to `O(n)` per operation under adversarial sorted insertion (for example, sequential timestamps or auto-incrementing record IDs). In that degenerate case, the tree becomes a singly linked chain of height `n`, collapsing operation latency to `Θ(n)` per query and `Θ(n²)` for building an index of size `n`.
 
 The objective of this case study is to implement an unbalanced BST baseline and a self-balancing AVL tree in Python, verify their correctness invariants and edge cases, and compare their runtime, height, and memory behavior across random, sorted, and mixed workloads.
 
@@ -43,15 +43,16 @@ When `insert(key)` encounters an existing node whose key equals `key`, the opera
 
 ### 5.1 BST Invariants
 1. **Strict Ordering Invariant:** For every node `u`:
-   - Every key `k` in `u.left` satisfies `k < u.key`.
-   - Every key `k` in `u.right` satisfies `k > u.key`.
+    - Every key `k` in `u.left` satisfies `k < u.key`.
+    - Every key `k` in `u.right` satisfies `k > u.key`.
 2. **No Duplicates:** Strict inequalities (`<` and `>`) prevent duplicate keys anywhere in the tree.
 
 ### 5.2 AVL Tree Invariants
 Every AVL tree satisfies both BST invariants above, plus:
-3. **Cached Height Invariant:** For every node `u`:
+
+1. **Cached Height Invariant:** For every node `u`:
    `u.height = 1 + max(height(u.left), height(u.right))`, where `height(None) = 0`.
-4. **Balance Factor Invariant:** Defining `BF(u) = height(u.left) - height(u.right)`, every node `u` must satisfy:
+2. **Balance Factor Invariant:** Defining `BF(u) = height(u.left) - height(u.right)`, every node `u` must satisfy:
    `-1 <= BF(u) <= 1`
 
 ## 6. BST Pseudocode
@@ -215,8 +216,8 @@ Triggered when `BF(x) = -2` and `BF(z) > 0`.
 1. **Ordering Preservation:** Both single rotations and double rotations preserve the symmetric inorder key order `T1 < x < T2 < y < T3` (and `T1 < x < T2 < y < T3 < z < T4`), so any valid BST remains a valid BST after rotation.
 2. **Height Bound:** Let `N(h)` be the minimum number of nodes in an AVL tree of height `h` (node-count convention: `N(0) = 0`, `N(1) = 1`, `N(2) = 2`). Because an AVL node's subtrees differ in height by at most `1`, `N(h) = 1 + N(h - 1) + N(h - 2)`, which satisfies `N(h) >= F(h + 2) - 1 ≈ φ^(h + 2) / √5 - 1` where `φ = (1 + √5) / 2`. Solving for `h` yields `h <= 1.44 * log₂(n + 2) - 0.328 = O(log n)`.
 3. **Rebalance Termination:**
-   - **Insertion:** At most one single or double rotation restores the original subtree height along the upward recursion path, so the root balance invariant is restored in `O(log n)` steps.
-   - **Deletion:** Deleting a node may reduce a subtree's height by `1`, requiring `REBALANCE` at each ancestor back to the root (`O(log n)` rotations in the worst case). Checking `BF(child) >= 0` (for LL) and `BF(child) <= 0` (for RR) handles the `BF == 0` deletion case safely.
+    - **Insertion:** At most one single or double rotation restores the original subtree height along the upward recursion path, so the root balance invariant is restored in `O(log n)` steps.
+    - **Deletion:** Deleting a node may reduce a subtree's height by `1`, requiring `REBALANCE` at each ancestor back to the root (`O(log n)` rotations in the worst case). Checking `BF(child) >= 0` (for LL) and `BF(child) <= 0` (for RR) handles the `BF == 0` deletion case safely.
 4. **Validation (`is_valid`):** The recursive validator checks strict range bounds `(min_value, max_value)` for every node, and in AVL additionally verifies `node.height == 1 + max(left_h, right_h)` and `-1 <= left_h - right_h <= 1`.
 
 ## 10. Time and Auxiliary-Space Complexity
@@ -242,9 +243,9 @@ Let `n` be the number of stored keys and `h` be the tree height.
 | :--- | :--- | :--- | :--- |
 | **Balance Criterion** | None | Strict: `|BF(u)| <= 1` | Relaxed: black-height equal, no adjacent red nodes |
 | **Max Height (`n` nodes)** | `n` | `≈ 1.44 * log₂(n + 2)` | `<= 2 * log₂(n + 1)` |
-| **Search Performance** | `O(log n)` avg / `O(n)` worst | `O(log n)` guaranteed (fastest lookups) | `O(log n)` guaranteed (slightly deeper than AVL) |
+| **Search Performance** | Expected `O(log n)` random / `O(n)` worst | `O(log n)` guaranteed (tighter worst-case height bound) | `O(log n)` guaranteed (slightly deeper worst-case height) |
 | **Insert / Delete Rotations** | `0` | Insert: `<= 2` (1 single/double); Delete: `O(log n)` | Insert: `<= 2`; Delete: `<= 3` rotations |
 | **Extra Per-Node Metadata** | None | Integer `height` | 1-bit `color` (red/black) |
-| **Best Use Case** | Random-only baseline | Read-heavy / lookup-intensive sorted-safe indexes | Write-heavy general-purpose maps/sets (e.g., `std::map`, Linux CFS) |
+| **Best Use Case** | Simple baseline when random arrival holds | Lookup-heavy sorted-safe indexes | Write-heavy general-purpose maps/sets (e.g., `std::map`, Linux CFS) |
 
-**Design Choice Summary:** AVL was selected as the primary balanced tree for this case study because it guarantees the tightest height bound (`<= 1.44 * log₂(n)`), making lookup paths minimal, and requires only simple integer height updates and four clean rotation cases without color-flip state machines.
+**Design Choice Summary:** AVL was selected as the primary balanced tree for this case study because its strict balance invariant (`|BF| <= 1`) guarantees a tighter worst-case height bound (`<= 1.44 * log₂(n + 2)`) than Red-Black trees (`<= 2 * log₂(n + 1)`), which can benefit lookup-heavy workloads while using only simple integer height updates and four rotation cases. However, neither AVL nor Red-Black is universally faster; actual performance depends on implementation overhead, memory layout, and workload characteristics.
