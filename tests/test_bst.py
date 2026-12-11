@@ -1,3 +1,4 @@
+import random
 import unittest
 
 from app.bst import BST
@@ -163,6 +164,61 @@ class TestBST(unittest.TestCase):
         self.tree.root.left.key = 50
 
         self.assertFalse(self.tree.is_valid())
+
+    def test_delete_non_root_node_with_two_children(self):
+        self.tree.delete(30)
+
+        self.assertEqual(self.tree.inorder(), [20, 40, 50, 60, 70, 80])
+        self.assertTrue(self.tree.is_valid())
+
+    def test_delete_root_when_single_node(self):
+        tree = BST()
+        tree.insert(10)
+        tree.delete(10)
+
+        self.assertIsNone(tree.root)
+        self.assertEqual(tree.inorder(), [])
+        self.assertTrue(tree.is_valid())
+
+    def test_random_insertion_sequence_maintains_invariants(self):
+        rng = random.Random(42)
+        keys = rng.sample(range(1, 500), 60)
+        tree = BST()
+
+        for key in keys:
+            tree.insert(key)
+            self.assertTrue(tree.is_valid())
+
+        self.assertEqual(tree.inorder(), sorted(keys))
+
+    def test_bst_matches_python_set_oracle(self):
+        rng = random.Random(101)
+        tree = BST()
+        oracle = set()
+
+        for step in range(150):
+            key = rng.randint(1, 30)
+            op = rng.choice(["insert", "insert", "delete", "search"])
+
+            if op == "insert":
+                tree.insert(key)
+                oracle.add(key)
+            elif op == "delete":
+                tree.delete(key)
+                oracle.discard(key)
+            else:
+                self.assertEqual(
+                    tree.search(key),
+                    key in oracle,
+                    f"Search mismatch at step {step} for key {key}",
+                )
+
+            self.assertTrue(tree.is_valid(), f"Invalid BST at step {step}")
+            self.assertEqual(
+                tree.inorder(),
+                sorted(oracle),
+                f"Inorder mismatch at step {step}",
+            )
 
 
 if __name__ == "__main__":

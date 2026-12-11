@@ -1,3 +1,4 @@
+import random
 import unittest
 
 from app.avl import AVLTree
@@ -233,6 +234,128 @@ class TestAVLOperations(unittest.TestCase):
         n30.height = 3
         tree_unbalanced.root = n30
         self.assertFalse(tree_unbalanced.is_valid())
+
+    def test_delete_one_child_left_and_right_and_non_root_two_children(self):
+        # Node with only left child
+        left_only = AVLTree()
+        for key in [50, 30, 70, 20]:
+            left_only.insert(key)
+        left_only.delete(30)
+        self.assertEqual(left_only.inorder(), [20, 50, 70])
+        self.assertTrue(left_only.is_valid())
+
+        # Node with only right child
+        right_only = AVLTree()
+        for key in [50, 30, 70, 80]:
+            right_only.insert(key)
+        right_only.delete(70)
+        self.assertEqual(right_only.inorder(), [30, 50, 80])
+        self.assertTrue(right_only.is_valid())
+
+        # Non-root node with two children
+        self.tree.delete(30)
+        self.assertEqual(self.tree.inorder(), [20, 40, 50, 60, 70, 80])
+        self.assertTrue(self.tree.is_valid())
+
+    def test_delete_root_with_one_child(self):
+        left_tree = AVLTree()
+        left_tree.insert(50)
+        left_tree.insert(25)
+        left_tree.delete(50)
+        self.assertEqual(left_tree.inorder(), [25])
+        self.assertEqual(left_tree.root.key, 25)
+        self.assertTrue(left_tree.is_valid())
+
+        right_tree = AVLTree()
+        right_tree.insert(50)
+        right_tree.insert(75)
+        right_tree.delete(50)
+        self.assertEqual(right_tree.inorder(), [75])
+        self.assertEqual(right_tree.root.key, 75)
+        self.assertTrue(right_tree.is_valid())
+
+    def test_random_insertion_maintains_invariants(self):
+        rng = random.Random(42)
+        keys = rng.sample(range(1, 1000), 100)
+        tree = AVLTree()
+
+        for key in keys:
+            tree.insert(key)
+            self.assertTrue(tree.is_valid())
+
+        self.assertEqual(tree.inorder(), sorted(keys))
+        # AVL height bound for N=100 is <= 1.44 * log2(102) ~ 9.6, so <= 10.
+        self.assertLessEqual(tree.height(), 10)
+
+    def test_repeated_rotations_and_zigzag_insertions(self):
+        # Zigzag sequence forces repeated LR and RL double rotations.
+        zigzag = []
+        low, high = 1, 60
+        while low < high:
+            zigzag.append(low)
+            zigzag.append(high)
+            low += 1
+            high -= 1
+
+        tree = AVLTree()
+        for key in zigzag:
+            tree.insert(key)
+            self.assertTrue(tree.is_valid())
+
+        self.assertEqual(tree.inorder(), list(range(1, 61)))
+
+        # Delete every key in insertion order, checking invariants every step.
+        for key in zigzag:
+            tree.delete(key)
+            self.assertTrue(tree.is_valid())
+
+        self.assertEqual(tree.inorder(), [])
+        self.assertEqual(tree.height(), 0)
+
+    def test_cascading_rotations_during_deletion(self):
+        # Build a 20-node tree then delete keys from the shallower side
+        # so rotations propagate upward.
+        tree = AVLTree()
+        for key in [
+            13, 8, 17, 5, 11, 15, 19, 3, 6, 9, 12, 14, 16, 18, 20, 2, 4, 7, 10, 1
+        ]:
+            tree.insert(key)
+            self.assertTrue(tree.is_valid())
+
+        for key in [18, 20, 19, 17, 14, 16, 15]:
+            tree.delete(key)
+            self.assertTrue(tree.is_valid())
+
+        self.assertEqual(tree.inorder(), list(range(1, 14)))
+
+    def test_avl_matches_python_set_oracle(self):
+        rng = random.Random(2026)
+        tree = AVLTree()
+        oracle = set()
+
+        for step in range(200):
+            key = rng.randint(1, 35)
+            op = rng.choice(["insert", "insert", "delete", "search"])
+
+            if op == "insert":
+                tree.insert(key)
+                oracle.add(key)
+            elif op == "delete":
+                tree.delete(key)
+                oracle.discard(key)
+            else:
+                self.assertEqual(
+                    tree.search(key),
+                    key in oracle,
+                    f"Search mismatch at step {step} for key {key}",
+                )
+
+            self.assertTrue(tree.is_valid(), f"Invalid AVL tree at step {step}")
+            self.assertEqual(
+                tree.inorder(),
+                sorted(oracle),
+                f"Inorder mismatch at step {step}",
+            )
 
 
 if __name__ == "__main__":
