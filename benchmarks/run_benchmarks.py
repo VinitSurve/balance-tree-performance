@@ -12,6 +12,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+# Ensure imports like `from app.avl import AVLTree` work even when run directly.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
@@ -31,18 +32,23 @@ HEIGHT_MEMORY_PLOT_PATH = REPORTS_DIR / "height_memory_comparison.png"
 
 
 def _build_lookups(size):
-    """Build `size` lookup keys: ~50% existing hits and ~50% two-sided misses."""
+    """Create keys to test searching in the tree.
+    Includes ~50% existing keys and ~50% missing keys on both sides of the range.
+    """
     hits = list(range(0, size, 2))
     misses_needed = size - len(hits)
     low_count = misses_needed // 2
     high_count = misses_needed - low_count
+    # Use misses both below 0 and above size so skewed left/right trees work symmetrically.
     low_misses = [-2 * i - 1 for i in range(low_count)]
     high_misses = [size + 2 * i for i in range(high_count)]
     return hits + low_misses + high_misses
 
 
 def build_workload(workload, size, seed):
-    """Build deterministic operations for a workload outside the timed region."""
+    """Generate a reproducible list of (operation, key) steps for one benchmark run.
+    Built ahead of time so random-number generation is not counted in tree timings.
+    """
     rng = random.Random(seed)
 
     if workload == "random":
@@ -53,16 +59,19 @@ def build_workload(workload, size, seed):
         return [("insert", k) for k in keys] + [("search", k) for k in lookups]
 
     if workload == "sorted_asc":
+        # Ascending keys force an unbalanced BST to grow into a right-leaning chain.
         keys = list(range(size))
         lookups = _build_lookups(size)
         return [("insert", k) for k in keys] + [("search", k) for k in lookups]
 
     if workload == "sorted_desc":
+        # Descending keys force an unbalanced BST to grow into a left-leaning chain.
         keys = list(range(size - 1, -1, -1))
         lookups = _build_lookups(size)
         return [("insert", k) for k in keys] + [("search", k) for k in lookups]
 
     if workload == "mixed":
+        # Start with half the keys present, then run a random mix of updates and lookups.
         initial_keys = rng.sample(range(size * 2), size // 2)
         ops = [("insert", k) for k in initial_keys]
         for _ in range(size):
@@ -80,7 +89,9 @@ def build_workload(workload, size, seed):
 
 
 def execute_ops(tree_cls, ops, verify=False):
-    """Run operations on tree_cls and optionally verify invariants and oracle."""
+    """Run all operations on a fresh tree and optionally check against Python's set.
+    Returns the populated tree instance so height and structure can be inspected.
+    """
     tree = tree_cls()
     oracle = set() if verify else None
 
@@ -108,9 +119,12 @@ def execute_ops(tree_cls, ops, verify=False):
 
 
 def measure_configuration(tree_cls, workload, size):
-    """Measure timing (5 trials) and memory/height/correctness for one setup."""
+    """Benchmark one tree, workload, and size across multiple trials.
+    Returns a dictionary of timing statistics, peak memory, height, and status.
+    """
     runtimes_ms = []
 
+    # Run timed trials cleanly without tracemalloc active so timings stay accurate.
     for trial in range(TRIALS):
         ops = build_workload(workload, size, BASE_SEED + trial)
         try:
@@ -119,6 +133,7 @@ def measure_configuration(tree_cls, workload, size):
             elapsed_ms = (time.perf_counter() - start) * 1000.0
             runtimes_ms.append(elapsed_ms)
         except RecursionError:
+            # Record stack overflow cleanly instead of raising Python's recursion limit.
             return {
                 "tree_type": "BST" if tree_cls is BST else "AVL",
                 "workload": workload,
@@ -177,7 +192,9 @@ def measure_configuration(tree_cls, workload, size):
 
 
 def write_csv(rows, path):
-    """Save benchmark rows to CSV."""
+    """Write all benchmark result dictionaries to a structured CSV file.
+    Used so reports and charts can reference exact reproducible measurements.
+    """
     fieldnames = [
         "tree_type",
         "workload",
@@ -198,6 +215,9 @@ def write_csv(rows, path):
 
 
 def _series(rows, tree_type, workload, field):
+    """Extract (x_sizes, y_values) pairs for plotting one tree and workload.
+    Skips rows marked 'NA' (such as BST RecursionError runs) so lines stop cleanly.
+    """
     xs = []
     ys = []
     for row in rows:
@@ -212,7 +232,9 @@ def _series(rows, tree_type, workload, field):
 
 
 def generate_plots(rows):
-    """Generate runtime and height/memory comparison graphs from measured rows."""
+    """Create labelled PNG graphs for runtime, height, and peak memory.
+    Saves both figures into the reports/ directory for the analysis report.
+    """
     titles = {
         "random": "Random Keys (Insert + Search)",
         "sorted_asc": "Ascending Sorted Keys (Adversarial)",
@@ -220,6 +242,7 @@ def generate_plots(rows):
         "mixed": "Mixed Workload (Insert / Delete / Search)",
     }
 
+    # Build a 2x2 grid comparing BST vs. AVL median runtimes per workload.
     fig, axes = plt.subplots(2, 2, figsize=(12, 8.5))
     for ax, workload in zip(axes.flat, WORKLOADS):
         bst_x, bst_y = _series(rows, "BST", workload, "median_ms")
@@ -233,6 +256,7 @@ def generate_plots(rows):
         ax.grid(True, linestyle="--", alpha=0.45)
         ax.legend(fontsize=9)
 
+        # Label where unbalanced BST hits Python's recursion depth limit.
         if len(bst_x) < len(INPUT_SIZES) and bst_x:
             ax.annotate(
                 f"BST stops at N={bst_x[-1]}\n(RecursionError at N>=2000)",
@@ -252,7 +276,7 @@ def generate_plots(rows):
     fig.savefig(RUNTIME_PLOT_PATH, dpi=220)
     plt.close(fig)
 
-    # Height and memory comparison figure
+    # Build side-by-side subplots for final tree height and peak memory.
     fig2, (ax_h, ax_m) = plt.subplots(1, 2, figsize=(12, 4.8))
 
     for workload, style, label_suffix in [
@@ -315,6 +339,9 @@ def generate_plots(rows):
 
 
 def main():
+    """Run the full BST vs. AVL benchmark suite and save CSV and graph outputs.
+    Prints environment details and live progress for each configuration.
+    """
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     print(
         f"Environment: Python {platform.python_version()} | "

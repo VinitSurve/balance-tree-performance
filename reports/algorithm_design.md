@@ -2,58 +2,62 @@
 
 ## 1. Problem Definition
 
-A dynamic record index receives an online stream of search, insertion, and deletion operations over comparable integer keys. An ordinary Binary Search Tree (BST) typically achieves expected `O(log n)` performance under random insertion order, but can degrade to `O(n)` per operation under adversarial sorted insertion (for example, sequential timestamps or auto-incrementing record IDs). In that degenerate case, the tree becomes a singly linked chain of height `n`, collapsing operation latency to `Θ(n)` per query and `Θ(n²)` for building an index of size `n`.
+A dynamic record index handles an ongoing stream of searches, insertions, and deletions over comparable integer keys. An ordinary Binary Search Tree (BST) stores smaller keys in the left subtree and larger keys in the right subtree. Under random insertion order, an ordinary BST typically achieves expected `O(log n)` time per operation because keys split roughly evenly between left and right branches.
 
-The objective of this case study is to implement an unbalanced BST baseline and a self-balancing AVL tree in Python, verify their correctness invariants and edge cases, and compare their runtime, height, and memory behavior across random, sorted, and mixed workloads.
+However, when keys arrive in ascending or descending sorted order (such as sequential timestamps or auto-incrementing IDs), every new key attaches to the same side. This turns the tree into a skewed chain (effectively a linked list) of height `n`. Lookup and insertion then degrade to `Θ(n)` per operation and `Θ(n²)` to build `n` keys.
+
+This case study implements an unbalanced `BST` baseline and a self-balancing `AVLTree` in Python. It checks their correctness rules (invariants) and compares their runtime, height, and memory use across random, sorted, and mixed workloads.
 
 ## 2. Input and Output Format
 
 ### Inputs
-- **Keys:** Comparable scalar keys (integers in tests and benchmarks).
+- **Keys:** Comparable values (integers in all tests and benchmarks).
 - **Operations:**
-  - `insert(key)` — adds `key` to the tree if absent.
-  - `delete(key)` — removes `key` from the tree if present.
-  - `search(key)` — checks whether `key` exists in the tree.
-  - `inorder()` — traverses all stored keys in non-decreasing order.
-  - `height()` — computes the longest root-to-leaf node count.
-  - `is_valid()` — verifies structural and ordering invariants.
+  - `insert(key)` — adds `key` to the tree if it is not already present.
+  - `delete(key)` — removes `key` from the tree if it exists.
+  - `search(key)` — checks whether `key` is stored in the tree.
+  - `inorder()` — collects all stored keys in sorted ascending order by visiting left, root, then right.
+  - `height()` — measures the longest path from the root down to a leaf (counted in nodes).
+  - `is_valid()` — verifies that every node obeys all structural and ordering rules.
 
 ### Outputs
-- `search(key)` returns `True` if `key` is stored, else `False`.
-- `inorder()` returns a Python `list` of stored keys in strictly ascending order.
+- `search(key)` returns `True` if `key` is found, otherwise `False`.
+- `inorder()` returns a Python `list` of keys in strictly ascending order.
 - `height()` returns an `int` (`0` for an empty tree, `1` for a single-node tree).
-- `is_valid()` returns `True` if all invariants hold, else `False`.
-- `insert(key)` and `delete(key)` mutate the tree in place and return `None`.
+- `is_valid()` returns `True` if all tree rules hold, otherwise `False`.
+- `insert(key)` and `delete(key)` update the tree in place and return `None`.
 
 ## 3. Assumptions and Constraints
 
-1. **Comparable Keys:** Keys support total-order comparison (`<`, `>`, `==`).
-2. **In-Memory Index:** All nodes reside in main memory without disk paging.
-3. **Recursive Traversal:** Both `BST` and `AVLTree` use standard top-down recursive implementations for clarity and viva explainability.
-4. **Python Recursion Limit:** The default CPython recursion limit (`1000` frames) is left unchanged. Consequently, an unbalanced BST cannot process sorted insertions much beyond ~990 keys without raising `RecursionError`.
+1. **Comparable Keys:** Keys support `<`, `>`, and `==` comparisons.
+2. **In-Memory Index:** All nodes live in main memory (RAM) rather than on disk.
+3. **Recursive Style:** Both `BST` and `AVLTree` use standard top-down recursion so the code is short, clean, and easy to trace in a viva.
+4. **Python Recursion Limit:** Python's default limit (`1000` nested function calls) is kept unchanged. Because a sorted BST forms a chain of depth `n`, it hits `RecursionError` once `n` approaches ~990 keys.
 5. **Height Convention:** An empty subtree (`None`) has height `0`, and a leaf node has height `1` (`height(node) = 1 + max(height(left), height(right))`).
 
 ## 4. Duplicate-Key Policy
 
 **Policy: Ignore duplicates.**
 
-When `insert(key)` encounters an existing node whose key equals `key`, the operation performs no insertion, leaves existing node structure unchanged, and preserves set semantics (every key appears at most once). This matches Python's `set` model and simplifies two-child deletion with the inorder successor, because no duplicate key can exist in the right subtree after replacement.
+If `insert(key)` finds a node that already holds `key`, it makes no changes and returns without adding a second copy. Every key appears at most once, matching Python's `set` behavior. Ignoring duplicates also keeps two-child deletion simple because no duplicate key can exist elsewhere in the right subtree.
 
 ## 5. Correctness Invariants
 
+An *invariant* is a rule that must stay true after every tree operation.
+
 ### 5.1 BST Invariants
-1. **Strict Ordering Invariant:** For every node `u`:
-    - Every key `k` in `u.left` satisfies `k < u.key`.
-    - Every key `k` in `u.right` satisfies `k > u.key`.
-2. **No Duplicates:** Strict inequalities (`<` and `>`) prevent duplicate keys anywhere in the tree.
+1. **Strict Ordering Rule:** For every node `u`:
+    - Every key `k` anywhere inside `u.left` satisfies `k < u.key`.
+    - Every key `k` anywhere inside `u.right` satisfies `k > u.key`.
+2. **No Duplicates:** Strict inequalities (`<` and `>`) forbid duplicate keys anywhere in the tree.
 
 ### 5.2 AVL Tree Invariants
-Every AVL tree satisfies both BST invariants above, plus:
+Every AVL tree follows both BST rules above, plus two extra rules:
 
-1. **Cached Height Invariant:** For every node `u`:
+1. **Cached Height Rule:** Each node stores its subtree height so balance checks run in `O(1)` time:
    `u.height = 1 + max(height(u.left), height(u.right))`, where `height(None) = 0`.
-2. **Balance Factor Invariant:** Defining `BF(u) = height(u.left) - height(u.right)`, every node `u` must satisfy:
-   `-1 <= BF(u) <= 1`
+2. **Balance Factor Rule:** The *balance factor* (`BF`) measures whether a node leans left or right:
+   `BF(u) = height(u.left) - height(u.right)`. Every node `u` must satisfy `-1 <= BF(u) <= 1`.
 
 ## 6. BST Pseudocode
 
@@ -157,11 +161,11 @@ DELETE_AVL(node, key):
 
 ## 8. Rotation Explanations
 
-Rotations repair height imbalances in `O(1)` pointer updates while preserving the inorder sequence of keys.
+A *rotation* is a small `O(1)` pointer swap that lowers a tall subtree and lifts its child, restoring balance while keeping the exact sorted key order.
 
 ### 8.1 Left-Left (LL) — Single Right Rotation
 
-Triggered when `BF(y) = +2` and `BF(x) >= 0`. Subtrees preserve inorder `T1 < x < T2 < y < T3`.
+Used when a node leans too far left (`BF(y) = +2`) and its left child is left-heavy or balanced (`BF(x) >= 0`). Inorder order stays `T1 < x < T2 < y < T3`.
 
 ```text
       y                  x
@@ -173,7 +177,7 @@ Triggered when `BF(y) = +2` and `BF(x) >= 0`. Subtrees preserve inorder `T1 < x 
 
 ### 8.2 Right-Right (RR) — Single Left Rotation
 
-Triggered when `BF(x) = -2` and `BF(y) <= 0`. Subtrees preserve inorder `T1 < x < T2 < y < T3`.
+Used when a node leans too far right (`BF(x) = -2`) and its right child is right-heavy or balanced (`BF(y) <= 0`). Inorder order stays `T1 < x < T2 < y < T3`.
 
 ```text
     x                      y
@@ -185,7 +189,7 @@ Triggered when `BF(x) = -2` and `BF(y) <= 0`. Subtrees preserve inorder `T1 < x 
 
 ### 8.3 Left-Right (LR) — Double Rotation (Left on Child, Right on Node)
 
-Triggered when `BF(z) = +2` and `BF(x) < 0`.
+Used when `z` leans left (`BF(z) = +2`) while its left child `x` leans right (`BF(x) < 0`). First rotate `x` left to straighten the path, then rotate `z` right.
 
 ```text
       z                   z                     y
@@ -199,7 +203,7 @@ Triggered when `BF(z) = +2` and `BF(x) < 0`.
 
 ### 8.4 Right-Left (RL) — Double Rotation (Right on Child, Left on Node)
 
-Triggered when `BF(x) = -2` and `BF(z) > 0`.
+Used when `x` leans right (`BF(x) = -2`) while its right child `z` leans left (`BF(z) > 0`). First rotate `z` right to straighten the path, then rotate `x` left.
 
 ```text
     x                 x                         y
@@ -213,16 +217,16 @@ Triggered when `BF(x) = -2` and `BF(z) > 0`.
 
 ## 9. Correctness Reasoning
 
-1. **Ordering Preservation:** Both single rotations and double rotations preserve the symmetric inorder key order `T1 < x < T2 < y < T3` (and `T1 < x < T2 < y < T3 < z < T4`), so any valid BST remains a valid BST after rotation.
-2. **Height Bound:** Let `N(h)` be the minimum number of nodes in an AVL tree of height `h` (node-count convention: `N(0) = 0`, `N(1) = 1`, `N(2) = 2`). Because an AVL node's subtrees differ in height by at most `1`, `N(h) = 1 + N(h - 1) + N(h - 2)`, which satisfies `N(h) >= F(h + 2) - 1 ≈ φ^(h + 2) / √5 - 1` where `φ = (1 + √5) / 2`. Solving for `h` yields `h <= 1.44 * log₂(n + 2) - 0.328 = O(log n)`.
-3. **Rebalance Termination:**
-    - **Insertion:** At most one single or double rotation restores the original subtree height along the upward recursion path, so the root balance invariant is restored in `O(log n)` steps.
-    - **Deletion:** Deleting a node may reduce a subtree's height by `1`, requiring `REBALANCE` at each ancestor back to the root (`O(log n)` rotations in the worst case). Checking `BF(child) >= 0` (for LL) and `BF(child) <= 0` (for RR) handles the `BF == 0` deletion case safely.
-4. **Validation (`is_valid`):** The recursive validator checks strict range bounds `(min_value, max_value)` for every node, and in AVL additionally verifies `node.height == 1 + max(left_h, right_h)` and `-1 <= left_h - right_h <= 1`.
+1. **Ordering Stays Valid:** Every single and double rotation preserves the symmetric inorder sequence `T1 < x < T2 < y < T3` (or `T1 < x < T2 < y < T3 < z < T4`). Because sorted key order never changes, a valid BST stays a valid BST after rotating.
+2. **Why Height Stays `O(log n)`:** Let `N(h)` be the fewest nodes needed to build an AVL tree of height `h` (`N(0) = 0`, `N(1) = 1`, `N(2) = 2`). Since child heights can differ by at most `1`, `N(h) = 1 + N(h - 1) + N(h - 2)`, which grows like the Fibonacci numbers (`N(h) >= F(h + 2) - 1`). Inverting this gives `h <= 1.44 * log₂(n + 2) - 0.328 = O(log n)`.
+3. **Why Rebalancing Finishes Cleanly:**
+    - **Insertion:** At most one single or double rotation brings the subtree back to its previous height, so ancestors higher up stay balanced in `O(log n)` total time.
+    - **Deletion:** Removing a node can shrink a subtree by `1`, so `REBALANCE` runs on each ancestor back to the root (`O(log n)` worst-case rotations). Checking `BF(child) >= 0` (LL) and `BF(child) <= 0` (RR) safely handles the case where a child has `BF == 0`.
+4. **Validation (`is_valid`):** Checks strict `(min_value, max_value)` bounds at every node. For `AVLTree`, it also checks that each stored `node.height` matches `1 + max(left_h, right_h)` and `-1 <= left_h - right_h <= 1`.
 
 ## 10. Time and Auxiliary-Space Complexity
 
-Let `n` be the number of stored keys and `h` be the tree height.
+Let `n` be the number of stored keys and `h` be the tree height. *Auxiliary space* means extra temporary memory used during an operation (here, recursive call frames on the stack).
 
 | Operation | BST Average | BST Worst (Sorted) | AVL Average & Worst |
 | :--- | :--- | :--- | :--- |
@@ -232,20 +236,22 @@ Let `n` be the number of stored keys and `h` be the tree height.
 | `inorder` | `O(n)` | `O(n)` | `O(n)` |
 | Build `n` keys | `O(n log n)` | `O(n²)` | `O(n log n)` |
 
-- **Storage Space:** `O(n)` total heap space for `n` nodes. Each `AVLNode` adds one integer (`height`) over `Node`.
-- **Auxiliary Recursion Stack Space:** `O(h)` call frames during `insert`, `search`, and `delete`:
-  - BST: `O(log n)` expected, `O(n)` worst case (causes `RecursionError` in Python once `h` approaches `1000`).
-  - AVL: `O(log n)` guaranteed in all cases.
+- **Node Storage Space:** `O(n)` memory for `n` nodes. Each `AVLNode` stores one extra integer (`height`) compared to `Node`.
+- **Recursion Stack Space:** `O(h)` call frames during `insert`, `search`, and `delete`:
+  - `BST`: `O(log n)` expected for random data, `O(n)` worst case (hits Python's 1000-frame `RecursionError` on large sorted inputs).
+  - `AVLTree`: `O(log n)` guaranteed in all cases.
 
 ## 11. Theoretical Comparison: BST vs. AVL vs. Red-Black Trees
 
+A *Red-Black tree* is another self-balancing BST that stores a 1-bit color (`red` or `black`) per node instead of an integer height. It enforces relaxed balance rules (no two red nodes in a row, and equal black-node counts along every root-to-null path).
+
 | Property | Unbalanced BST | AVL Tree | Red-Black Tree |
 | :--- | :--- | :--- | :--- |
-| **Balance Criterion** | None | Strict: `|BF(u)| <= 1` | Relaxed: black-height equal, no adjacent red nodes |
+| **Balance Rule** | None | Strict: `|BF(u)| <= 1` | Relaxed: equal black-height, no adjacent red nodes |
 | **Max Height (`n` nodes)** | `n` | `≈ 1.44 * log₂(n + 2)` | `<= 2 * log₂(n + 1)` |
-| **Search Performance** | Expected `O(log n)` random / `O(n)` worst | `O(log n)` guaranteed (tighter worst-case height bound) | `O(log n)` guaranteed (slightly deeper worst-case height) |
+| **Search Speed** | Expected `O(log n)` random / `O(n)` worst | `O(log n)` guaranteed (tighter worst-case height bound) | `O(log n)` guaranteed (slightly deeper worst-case height) |
 | **Insert / Delete Rotations** | `0` | Insert: `<= 2` (1 single/double); Delete: `O(log n)` | Insert: `<= 2`; Delete: `<= 3` rotations |
-| **Extra Per-Node Metadata** | None | Integer `height` | 1-bit `color` (red/black) |
-| **Best Use Case** | Simple baseline when random arrival holds | Lookup-heavy sorted-safe indexes | Write-heavy general-purpose maps/sets (e.g., `std::map`, Linux CFS) |
+| **Extra Per-Node Field** | None | Integer `height` | 1-bit `color` (red/black) |
+| **Best Use Case** | Simple baseline when keys are random | Lookup-heavy sorted-safe indexes | Write-heavy maps/sets (e.g., `std::map`, Linux scheduler) |
 
-**Design Choice Summary:** AVL was selected as the primary balanced tree for this case study because its strict balance invariant (`|BF| <= 1`) guarantees a tighter worst-case height bound (`<= 1.44 * log₂(n + 2)`) than Red-Black trees (`<= 2 * log₂(n + 1)`), which can benefit lookup-heavy workloads while using only simple integer height updates and four rotation cases. However, neither AVL nor Red-Black is universally faster; actual performance depends on implementation overhead, memory layout, and workload characteristics.
+**Design Choice Summary:** AVL was chosen as the balanced tree for this case study because its strict balance rule (`|BF| <= 1`) guarantees a tighter worst-case height bound (`<= 1.44 * log₂(n + 2)`) than Red-Black trees (`<= 2 * log₂(n + 1)`). That tighter bound can help lookup-heavy workloads while keeping the code simple (just integer height updates and four rotation cases). Neither balanced tree is universally faster; real-world speed depends on implementation overhead, memory layout, and workload mix.

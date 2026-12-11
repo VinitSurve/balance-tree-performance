@@ -6,16 +6,26 @@ from app.node import AVLNode
 
 
 class TestAVLFoundation(unittest.TestCase):
+    """Unit tests for AVL height helpers, balance factors, and all 4 rotations."""
 
     def setUp(self):
+        """Create a fresh empty AVLTree instance before each foundation test.
+        Allows direct testing of internal height and rotation helper methods.
+        """
         self.tree = AVLTree()
 
     def test_empty_tree_height_and_balance(self):
+        """Verify height and balance helpers return 0 safely on empty trees/None.
+        Prevents NoneType errors when nodes lack left or right children.
+        """
         self.assertEqual(self.tree.height(), 0)
         self.assertEqual(self.tree._get_height(None), 0)
         self.assertEqual(self.tree._balance_factor(None), 0)
 
     def test_node_height_and_balance_factor(self):
+        """Check _update_height and _balance_factor on left-heavy and balanced nodes.
+        Confirms balance factor updates from +1 to 0 when the right child is added.
+        """
         root = AVLNode(20)
         root.left = AVLNode(10)
         self.tree._update_height(root)
@@ -30,7 +40,10 @@ class TestAVLFoundation(unittest.TestCase):
         self.assertEqual(self.tree._balance_factor(root), 0)
 
     def test_right_rotation_ll_case(self):
-        # 30 -> left 20 -> left 10
+        """Verify _rebalance fixes a Left-Left chain (30->20->10) via right rotation.
+        Checks new root key, child placement, height, and balance factor 0.
+        """
+        # Build 30 -> left 20 -> left 10 manually to trigger LL rotation.
         n30 = AVLNode(30)
         n20 = AVLNode(20)
         n10 = AVLNode(10)
@@ -50,7 +63,10 @@ class TestAVLFoundation(unittest.TestCase):
         self.assertEqual(self.tree._balance_factor(new_root), 0)
 
     def test_left_rotation_rr_case(self):
-        # 10 -> right 20 -> right 30
+        """Verify _rebalance fixes a Right-Right chain (10->20->30) via left rotation.
+        Checks new root key, child placement, height, and balance factor 0.
+        """
+        # Build 10 -> right 20 -> right 30 manually to trigger RR rotation.
         n10 = AVLNode(10)
         n20 = AVLNode(20)
         n30 = AVLNode(30)
@@ -70,7 +86,10 @@ class TestAVLFoundation(unittest.TestCase):
         self.assertEqual(self.tree._balance_factor(new_root), 0)
 
     def test_left_right_rotation_lr_case(self):
-        # 30 -> left 10 -> right 20
+        """Verify _rebalance fixes a Left-Right bent path (30->10->20) cleanly.
+        Performs a left rotation on child 10 followed by a right rotation on 30.
+        """
+        # Build 30 -> left 10 -> right 20 manually to trigger LR double rotation.
         n30 = AVLNode(30)
         n10 = AVLNode(10)
         n20 = AVLNode(20)
@@ -91,7 +110,10 @@ class TestAVLFoundation(unittest.TestCase):
         self.assertEqual(self.tree._balance_factor(new_root), 0)
 
     def test_right_left_rotation_rl_case(self):
-        # 10 -> right 30 -> left 20
+        """Verify _rebalance fixes a Right-Left bent path (10->30->20) cleanly.
+        Performs a right rotation on child 30 followed by a left rotation on 10.
+        """
+        # Build 10 -> right 30 -> left 20 manually to trigger RL double rotation.
         n10 = AVLNode(10)
         n30 = AVLNode(30)
         n20 = AVLNode(20)
@@ -113,13 +135,20 @@ class TestAVLFoundation(unittest.TestCase):
 
 
 class TestAVLOperations(unittest.TestCase):
+    """Unit tests for AVL insertion, deletion, rebalancing, and invariants."""
 
     def setUp(self):
+        """Create a 7-node AVL tree before each test method runs.
+        Gives each test a clean, already-balanced starting tree.
+        """
         self.tree = AVLTree()
         for key in [50, 30, 70, 20, 40, 60, 80]:
             self.tree.insert(key)
 
     def test_empty_tree(self):
+        """Verify inorder, search, height, validation, and delete on an empty AVL tree.
+        Ensures empty-tree edge cases behave safely without raising errors.
+        """
         tree = AVLTree()
         self.assertEqual(tree.inorder(), [])
         self.assertFalse(tree.search(10))
@@ -131,6 +160,9 @@ class TestAVLOperations(unittest.TestCase):
         self.assertTrue(tree.is_valid())
 
     def test_single_node_tree(self):
+        """Verify search, height, and deleting the sole node in a 1-node AVL tree.
+        Checks that removing the only node returns height to 0 and root to None.
+        """
         tree = AVLTree()
         tree.insert(25)
 
@@ -146,18 +178,27 @@ class TestAVLOperations(unittest.TestCase):
         self.assertTrue(tree.is_valid())
 
     def test_inorder_and_search(self):
+        """Verify sorted inorder output and existing/missing key lookup results.
+        Confirms the sample tree starts balanced and properly ordered.
+        """
         self.assertEqual(self.tree.inorder(), [20, 30, 40, 50, 60, 70, 80])
         self.assertTrue(self.tree.search(60))
         self.assertFalse(self.tree.search(100))
         self.assertTrue(self.tree.is_valid())
 
     def test_duplicate_key_is_ignored(self):
+        """Check that inserting duplicate keys leaves keys and AVL balance unchanged.
+        Verifies the duplicate-ignoring policy works without extra rotations.
+        """
         self.tree.insert(50)
         self.tree.insert(20)
         self.assertEqual(self.tree.inorder(), [20, 30, 40, 50, 60, 70, 80])
         self.assertTrue(self.tree.is_valid())
 
     def test_sorted_insertion_stays_balanced(self):
+        """Insert keys 1..15 in ascending order and verify balance at every step.
+        Confirms AVL keeps height logarithmic (<= 5) instead of degenerating to 15.
+        """
         tree = AVLTree()
         for key in range(1, 16):
             tree.insert(key)
@@ -168,6 +209,9 @@ class TestAVLOperations(unittest.TestCase):
         self.assertLessEqual(tree.height(), 5)
 
     def test_reverse_sorted_insertion_stays_balanced(self):
+        """Insert keys 15..1 in descending order and verify balance at every step.
+        Confirms left-skewed adversarial inputs stay balanced with height <= 5.
+        """
         tree = AVLTree()
         for key in range(15, 0, -1):
             tree.insert(key)
@@ -177,6 +221,9 @@ class TestAVLOperations(unittest.TestCase):
         self.assertLessEqual(tree.height(), 5)
 
     def test_delete_leaf_one_child_two_children_and_root(self):
+        """Test deleting a leaf, a 1-child node, and a 2-child root sequentially.
+        Verifies inorder output and AVL invariants remain valid after each delete.
+        """
         # Leaf deletion
         self.tree.delete(20)
         self.assertEqual(self.tree.inorder(), [30, 40, 50, 60, 70, 80])
@@ -193,11 +240,17 @@ class TestAVLOperations(unittest.TestCase):
         self.assertTrue(self.tree.is_valid())
 
     def test_delete_missing_key(self):
+        """Check that deleting a key not in the tree leaves structure intact.
+        Ensures missing deletions preserve existing keys and balance invariants.
+        """
         self.tree.delete(999)
         self.assertEqual(self.tree.inorder(), [20, 30, 40, 50, 60, 70, 80])
         self.assertTrue(self.tree.is_valid())
 
     def test_delete_triggers_rebalance(self):
+        """Verify deleting a key from the shorter side triggers an AVL rotation.
+        Removing 40 makes root 30 left-heavy, so LL rotation promotes 20 to root.
+        """
         tree = AVLTree()
         for key in [30, 20, 40, 10]:
             tree.insert(key)
@@ -209,6 +262,9 @@ class TestAVLOperations(unittest.TestCase):
         self.assertTrue(tree.is_valid())
 
     def test_is_valid_detects_ordering_height_and_balance_errors(self):
+        """Check that is_valid() rejects bad ordering, stale heights, and imbalance.
+        Confirms all three AVL invariants are actively enforced by the validator.
+        """
         # Ordering violation
         tree_order = AVLTree()
         for key in [20, 10, 30]:
@@ -236,6 +292,9 @@ class TestAVLOperations(unittest.TestCase):
         self.assertFalse(tree_unbalanced.is_valid())
 
     def test_delete_one_child_left_and_right_and_non_root_two_children(self):
+        """Test deleting left-only, right-only, and non-root two-child AVL nodes.
+        Ensures every deletion branch updates heights and keeps AVL balance valid.
+        """
         # Node with only left child
         left_only = AVLTree()
         for key in [50, 30, 70, 20]:
@@ -258,6 +317,9 @@ class TestAVLOperations(unittest.TestCase):
         self.assertTrue(self.tree.is_valid())
 
     def test_delete_root_with_one_child(self):
+        """Verify deleting a root that has a single left or right child promotes it.
+        Confirms the promoted child becomes the valid new root.
+        """
         left_tree = AVLTree()
         left_tree.insert(50)
         left_tree.insert(25)
@@ -275,6 +337,9 @@ class TestAVLOperations(unittest.TestCase):
         self.assertTrue(right_tree.is_valid())
 
     def test_random_insertion_maintains_invariants(self):
+        """Insert 100 random keys and check AVL invariants after every insertion.
+        Verifies the final height satisfies the theoretical AVL bound (<= 10).
+        """
         rng = random.Random(42)
         keys = rng.sample(range(1, 1000), 100)
         tree = AVLTree()
@@ -288,6 +353,9 @@ class TestAVLOperations(unittest.TestCase):
         self.assertLessEqual(tree.height(), 10)
 
     def test_repeated_rotations_and_zigzag_insertions(self):
+        """Stress-test LR and RL double rotations using an alternating low/high sequence.
+        Validates ordering and balance after every insert and every full deletion.
+        """
         # Zigzag sequence forces repeated LR and RL double rotations.
         zigzag = []
         low, high = 1, 60
@@ -313,6 +381,9 @@ class TestAVLOperations(unittest.TestCase):
         self.assertEqual(tree.height(), 0)
 
     def test_cascading_rotations_during_deletion(self):
+        """Test deleting keys from one side so rebalancing cascades up to the root.
+        Verifies AVL invariants hold at every step of the deletion sequence.
+        """
         # Build a 20-node tree then delete keys from the shallower side
         # so rotations propagate upward.
         tree = AVLTree()
@@ -329,6 +400,9 @@ class TestAVLOperations(unittest.TestCase):
         self.assertEqual(tree.inorder(), list(range(1, 14)))
 
     def test_avl_matches_python_set_oracle(self):
+        """Compare 200 random insert, delete, and search steps against Python's set.
+        Verifies AVL ordering, balance, and key membership after every step.
+        """
         rng = random.Random(2026)
         tree = AVLTree()
         oracle = set()

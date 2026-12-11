@@ -8,27 +8,27 @@
 
 ## 1. Introduction and Problem Definition
 
-Ordered record indexes must support three core operations dynamically: inserting new records, removing obsolete records, and looking up keys by value. An ordinary Binary Search Tree (BST) typically achieves expected `O(log n)` performance under random insertion order, but can degrade to `O(n)` per operation under adversarial sorted insertion. Real-world index keys frequently arrive in sorted or nearly sorted order—for example, sequential invoice numbers, monotonically increasing timestamps, or batch database exports—causing an unbalanced BST to skew into a chain of height `n` and turning `n` insertions or lookups into `Θ(n²)` work.
+An ordered record index must handle three frequent operations: adding new records, deleting old records, and searching for keys. An ordinary Binary Search Tree (`BST`) typically achieves expected `O(log n)` time per operation when keys arrive in random order. However, when keys arrive in sorted order—such as auto-incrementing IDs or sequential timestamps—every new key goes down the same branch. The tree turns into a skewed chain of height `n`, making `n` insertions or lookups take `Θ(n²)` total time.
 
-This report empirically compares an ordinary recursive BST baseline against a self-balancing AVL tree across random, ascending sorted, descending sorted, and mixed operation workloads. The goal is to evaluate not only runtime speedup on adversarial inputs, but also height containment, `tracemalloc` memory overhead, constant-factor costs on random workloads, and recursion-depth limitations in Python.
+This report compares an ordinary recursive `BST` baseline against a self-balancing `AVLTree` across random, sorted, and mixed workloads. It evaluates runtime speed, tree height, traced memory usage (`tracemalloc`), constant-factor overhead on random inputs, and recursion-depth limits in Python.
 
 ---
 
 ## 2. Implemented Approaches
 
-Both data structures share the same duplicate-key policy (duplicate insertions are ignored, preserving set semantics) and the same node-count height convention (`height(None) = 0`, `height(leaf) = 1`).
+Both trees ignore duplicate keys (keeping unique keys, like a Python `set`) and use the same height definition: `height(None) = 0` for an empty subtree and `height(leaf) = 1` for a single node.
 
 1. **Unbalanced BST (`app/bst.py`, `app/node.py`):**
-   Uses `Node(key)` with `left` and `right` child references. Supports recursive `insert`, `search`, `delete` (using inorder successor replacement for two-child nodes), `inorder`, `height`, and `is_valid` (verifying strict `(min_value, max_value)` ordering bounds across every subtree).
+   Each `Node` stores a `key` plus `left` and `right` child links. It supports recursive `insert`, `search`, `delete` (using the smallest key in the right subtree, called the *inorder successor*, when deleting a two-child node), `inorder`, `height`, and `is_valid` (checking strict `(min_value, max_value)` key bounds).
 
 2. **AVL Tree (`app/avl.py`, `app/node.py`):**
-   Uses `AVLNode(key)` which adds an integer `height` attribute initialized to `1`. After every recursive `insert` or `delete`, the node updates its cached height and invokes `_rebalance()`, which checks the balance factor `BF = height(left) - height(right)` and applies the appropriate Left-Left (right rotation), Right-Right (left rotation), Left-Right (double rotation), or Right-Left (double rotation) fix whenever `|BF| > 1`.
+   Each `AVLNode` adds an integer `height` field starting at `1`. After every `insert` or `delete`, the node updates its cached height and computes its *balance factor* (`BF = height(left) - height(right)`). Whenever `|BF| > 1`, `_rebalance()` fixes the skew using Left-Left (right rotation), Right-Right (left rotation), Left-Right (double rotation), or Right-Left (double rotation).
 
 ---
 
 ## 3. Experimental Environment
 
-All benchmarks were executed on a single quiet machine under consistent conditions with no modifications to Python's default recursion limit:
+All benchmarks ran on the same idle machine without changing Python's default recursion limit (`1000`):
 
 | Parameter | Specification |
 | :--- | :--- |
@@ -46,33 +46,33 @@ All benchmarks were executed on a single quiet machine under consistent conditio
 
 ## 4. Workloads and Methodology
 
-To measure both reliability at modest sizes and asymptotic divergence at scale, six input sizes were tested: `N ∈ {100, 250, 500, 800, 2000, 5000}`. Sizes up to `800` complete safely within CPython's 1000-frame stack limit for both trees, whereas `N ∈ {2000, 5000}` expose how recursive unbalanced BST fails on sorted streams while AVL scales smoothly.
+Six input sizes were tested: `N ∈ {100, 250, 500, 800, 2000, 5000}`. Sizes up to `800` stay within Python's 1000-frame recursion limit for both trees, while `N ∈ {2000, 5000}` show how an unbalanced recursive BST fails on sorted inputs as AVL continues to scale smoothly.
 
-Four workloads were benchmarked via `benchmarks/run_benchmarks.py`:
+Four workloads were run via `benchmarks/run_benchmarks.py`:
 
-1. **`random` (Randomly Ordered Keys):** Insert `N` shuffled unique keys `[0 .. N-1]`, then perform `N` shuffled lookups (~50% hits, ~25% misses below `0`, ~25% misses above `N-1`).
-2. **`sorted_asc` (Ascending Sorted Keys — Adversarial):** Insert keys `0, 1, ..., N-1` in strictly increasing order, followed by `N` symmetric lookups.
-3. **`sorted_desc` (Descending Sorted Keys — Adversarial):** Insert keys `N-1, ..., 1, 0` in strictly decreasing order, followed by `N` symmetric lookups.
-4. **`mixed` (Mixed Index Operations):** Pre-populate `N/2` random unique keys, then execute `N` random operations (40% insert, 25% delete, 35% search) over `[0 .. 2N-1]`.
+1. **`random` (Random Keys):** Insert `N` shuffled unique keys `[0 .. N-1]`, then run `N` shuffled lookups (~50% existing hits, ~25% misses below `0`, ~25% misses above `N-1`).
+2. **`sorted_asc` (Ascending Sorted Keys — Adversarial):** Insert keys `0, 1, ..., N-1` in increasing order, then run `N` symmetric lookups.
+3. **`sorted_desc` (Descending Sorted Keys — Adversarial):** Insert keys `N-1, ..., 1, 0` in decreasing order, then run `N` symmetric lookups.
+4. **`mixed` (Mixed Index Operations):** Pre-insert `N/2` random unique keys, then run `N` random operations (40% insert, 25% delete, 35% search) over `[0 .. 2N-1]`.
 
-All operation lists were generated prior to starting `time.perf_counter()` so RNG work did not pollute tree timings. Peak memory (`tracemalloc`) and full correctness validation (`tree.is_valid()` plus `tree.inorder() == sorted(oracle)` against a Python `set`) ran in separate passes after timing so instrumentation overhead never skewed runtime measurements.
+All operation lists were built before starting `time.perf_counter()` (Python's high-resolution timer) so random-number generation never affected timings. Peak memory (`tracemalloc`) and correctness checks (`tree.is_valid()` plus comparing `tree.inorder()` against a Python `set` *oracle*) ran in separate passes after timing so measurement overhead never slowed down the timed runs.
 
 ---
 
 ## 5. Correctness Verification Results
 
-Before and alongside benchmarking, the automated `unittest` suite verified every structural invariant and edge case:
+Before benchmarking, the automated `unittest` suite verified every tree rule and edge case:
 
 - **Unit Test Suite (`python3 -m unittest discover -s tests -v`):** **43 passed, 0 failed** (`21` BST tests in `tests/test_bst.py` and `22` AVL tests in `tests/test_avl.py`).
-- **Covered Edge Cases:** Empty tree, single-node tree, duplicate insertions ignored, missing-key search and deletion, leaf deletion, one-child (left-only and right-only) deletion, two-child deletion (root and non-root), root deletion across all child counts, sorted/reverse-sorted chains, zigzag LR/RL sequences, cascading deletion rotations, and invalid-tree rejection (bad ordering, stale cached height, violated balance factor).
-- **Per-Operation Oracle Checks:** Dedicated randomized sequences of 150–200 mixed operations compared `search()` and `inorder()` against Python's `set` after every single operation, asserting `is_valid()` at every step.
-- **Benchmark Correctness:** Every benchmark configuration that completed without `RecursionError` reported `PASS` against both `is_valid()` and the `set` oracle (`reports/benchmark_results.csv`).
+- **Covered Edge Cases:** Empty tree, single-node tree, ignored duplicates, missing-key search and delete, leaf delete, one-child (left-only and right-only) delete, two-child delete (root and non-root), root delete across all child counts, sorted/reverse-sorted chains, zigzag LR/RL rotations, cascading delete rotations, and invalid-tree detection (wrong order, stale height, balance violation).
+- **Per-Operation Oracle Checks:** Randomized tests of 150–200 mixed steps checked `search()`, `inorder()`, and `is_valid()` against Python's `set` after every single step.
+- **Benchmark Correctness:** Every benchmark setup that finished without hitting `RecursionError` passed both `is_valid()` and the `set` oracle (`PASS` in `reports/benchmark_results.csv`).
 
 ---
 
 ## 6. Actual Benchmark Results
 
-All numbers below are directly measured outputs saved in `reports/benchmark_results.csv`.
+All values below come directly from the measured CSV file `reports/benchmark_results.csv`.
 
 ### Table 1: Random and Mixed Workload Runtime Comparison (Median ms across 5 trials)
 
@@ -113,52 +113,52 @@ All numbers below are directly measured outputs saved in `reports/benchmark_resu
 
 ![BST vs. AVL Runtime Comparison](runtime_comparison.png)
 
-*Figure 1: Median runtime comparison (5 trials) across all four workloads. On random and mixed workloads, BST exhibits lower constant overhead (~2.7x–3.1x faster), whereas on ascending and descending sorted workloads BST grows quadratically and hits `RecursionError` by N = 2000 while AVL remains smooth and nearly linear in N log N.*
+*Figure 1: Median runtime across all four workloads (5 trials). On random and mixed workloads, BST has lower bookkeeping cost (~2.7x–3.1x faster). On sorted inputs, BST grows quadratically and hits `RecursionError` by N = 2000, while AVL scales smoothly as N log N.*
 
 ![BST vs. AVL Height and Memory Comparison](height_memory_comparison.png)
 
-*Figure 2: Final tree height (left) and `tracemalloc` peak memory on the random workload (right). Under sorted input, BST height grows linearly as h = N, while AVL keeps height strictly logarithmic (h = 13 at N = 5000).*
+*Figure 2: Final tree height (left) and `tracemalloc` peak allocations on the random workload (right). Sorted input pushes BST height to h = N, while AVL holds height logarithmic (h = 13 at N = 5000).*
 
 ---
 
 ## 8. Theoretical vs. Observed Complexity Analysis
 
-1. **Adversarial Sorted Workloads (`Θ(n²)` vs. `Θ(n log n)`):**
-   In `sorted_asc`, increasing `N` by `8×` from `100` to `800` causes BST median time to jump from `0.2199 ms` to `19.6299 ms` — an **89.3×** increase, closely tracking quadratic growth (`8² = 64×` plus Python function-call stack growth). Over the exact same `8×` input increase (`100` to `800`), AVL median time grows from `0.1202 ms` to `1.3421 ms` — only **11.2×**, matching `Θ(n log n)` scaling (`8 × log₂(800) / log₂(100) ≈ 8 × 1.45 = 11.6×`).
+1. **Sorted Workloads (`Θ(n²)` vs. `Θ(n log n)`):**
+   In `sorted_asc`, growing `N` by `8×` from `100` to `800` makes BST median runtime jump from `0.2199 ms` to `19.6299 ms`—an **89.3×** jump, reflecting quadratic `Θ(n²)` growth (`8² = 64×` plus deep recursion stack overhead). Across the same `8×` size increase, AVL median runtime rises from `0.1202 ms` to `1.3421 ms`—only **11.2×**, matching `Θ(n log n)` growth (`8 × log₂(800) / log₂(100) ≈ 11.6×`).
 
 2. **Random and Mixed Workloads (Constant-Factor Trade-off):**
-   For random inputs, BST has expected height `O(log n)` (observed height `30` at `N = 5000`). Because BST performs no `_update_height()` or `_balance_factor()` calls on recursive returns, BST ran `2.71x` faster than AVL at `N = 5000` on `random` (`4.0141 ms` vs. `10.8668 ms`) and `3.12x` faster on `mixed` (`3.3992 ms` vs. `10.6203 ms`). Crucially, AVL's runtime across all four workloads at `N = 5000` stayed within a tight band (`9.98 ms` to `10.87 ms`), confirming **input-order independence**.
+   *Constant-factor overhead* refers to the extra work done on every single step regardless of input size. On random keys, an unbalanced BST already stays fairly shallow (`height = 30` at `N = 5000`) and avoids calling `_update_height()` or `_rebalance()`. Because of this lower per-call work, BST ran `2.71x` faster than AVL at `N = 5000` on `random` (`4.0141 ms` vs. `10.8668 ms`) and `3.12x` faster on `mixed` (`3.3992 ms` vs. `10.6203 ms`). Meanwhile, AVL stayed within `9.98 ms` to `10.87 ms` across all four workloads at `N = 5000`, showing *input-order independence*.
 
-3. **Worst-Case Prediction:**
-   Neither structure is universally faster across all inputs: BST wins by constant factors when key distributions are guaranteed random, whereas AVL eliminates worst-case degradation and dominates as soon as sorted order or skewness occurs (beating BST by `14.63x` at `N = 800` and remaining operational at `N = 5000`).
+3. **No Universal Winner:**
+   Neither tree wins on every workload. An unbalanced BST is faster when inputs are reliably random, whereas AVL prevents worst-case collapse and runs `13.3x–14.6x` faster once sorted inputs appear at `N = 800`.
 
 ---
 
 ## 9. Memory and Height Observations
 
-1. **Height Discipline:**
-   At `N = 5000`, AVL achieved height `15` on random keys, `14` on mixed operations, and `13` on sorted keys (because sorted insertion continuously rebalances into near-complete binary trees, approaching `⌈log₂(5001)⌉ = 13`). In contrast, random BST reached height `30` (double AVL's height), and sorted BST hit `h = N` until crashing at `RecursionError`.
+1. **Height Control:**
+   At `N = 5000`, AVL kept tree height at `15` (random), `14` (mixed), and `13` (sorted, matching the near-optimal `⌈log₂(5001)⌉ = 13`). Random BST reached height `30` (twice AVL's height), and sorted BST grew linearly (`h = N`) until hitting `RecursionError`.
 
 2. **Memory Overhead (`tracemalloc`):**
-   At `N = 5000` (random workload), peak memory was `468.83 KiB` for BST and `507.89 KiB` for AVL—an increase of `39.06 KiB` (+8.3%, or approximately `8.0 bytes` per node). This small, predictable difference reflects the extra `height` integer stored on each `AVLNode` instance. Both trees scale linearly at `O(n)` memory.
+   At `N = 5000` on `random`, peak traced memory was `468.83 KiB` for BST and `507.89 KiB` for AVL—an extra `39.06 KiB` (+8.3%, or ~`8.0 bytes` per node) for storing `height` inside each `AVLNode`. Both trees grow linearly at `O(n)` memory.
 
 ---
 
 ## 10. Limitations
 
-1. **Whole-Workload Timing:** Reported runtimes measure complete workloads (build plus lookups, or pre-population plus mixed operations), not isolated per-operation insertion, deletion, and search timings.
-2. **Limited Trial Count:** Five trials per configuration provide a useful coursework comparison across workloads and sizes, but offer limited statistical confidence for tighter variance estimates.
-3. **No Separate Warm-Up Runs:** Measurements do not exclude an initial warm-up run, so minor first-run interpreter or CPU cache effects can be present in raw trial timings (partially mitigated by reporting the median).
-4. **Traced Allocations vs. Physical Footprint (`tracemalloc`):** `tracemalloc` measures traced Python object allocations within the benchmarked block rather than the complete physical memory footprint (RSS) of the interpreter process.
-5. **CPython Recursion Depth (`1000`):** Keeping standard recursive implementations without altering `sys.setrecursionlimit()` prevents unbalanced BST from scaling past ~990 sorted keys. Converting `BST` to iterative traversal would prevent `RecursionError`, though BST would still suffer `Θ(n²)` runtime.
-6. **In-Memory Integer Keys & Uniform Mixed Stream:** Benchmarks evaluated integer keys (`int`) in memory (`N <= 5000`), and the `mixed` workload used uniform random keys; a mixed stream containing sorted bursts would degrade BST further than Table 1 shows.
+1. **Whole-Workload Timing:** Reported runtimes measure complete workloads (build plus lookups, or seed plus mixed operations), not separate timings for individual insertions, deletions, or searches.
+2. **Limited Trial Count:** Five trials per configuration give a useful coursework comparison across workloads and sizes, but offer limited statistical confidence for fine-grained variance analysis.
+3. **No Separate Warm-Up Runs:** Measurements do not discard an initial warm-up run (a first pass to warm CPU caches), so slight first-run effects may appear in raw timings (partially reduced by using the median).
+4. **Traced Allocations vs. Total Process Memory (`tracemalloc`):** `tracemalloc` counts Python object allocations created inside the benchmarked block, not the complete physical memory footprint (RSS, *Resident Set Size*) of the Python process.
+5. **CPython Recursion Depth (`1000`):** Keeping simple recursive code without altering `sys.setrecursionlimit()` stops unbalanced BST from handling more than ~990 sorted keys. Switching BST to loops (iterative code) would prevent `RecursionError`, though runtime would still be `Θ(n²)`.
+6. **In-Memory Integer Keys & Uniform Mixed Stream:** Tests used in-memory `int` keys (`N <= 5000`), and the `mixed` workload drew uniform random keys; a mixed workload with sorted key bursts would slow BST down much more than Table 1 shows.
 
 ---
 
 ## 11. Conclusion and Recommendation
 
-The experiments confirm the core thesis of Case Study 37: an unbalanced BST is simple and slightly faster (`~2.7x–3.1x`) when input keys are strictly random, because it avoids height tracking and rotations. However, that advantage vanishes immediately under sorted or adversarial arrival: by `N = 800`, BST degrades to height `800` and runs `13x–15x` slower than AVL, and by `N = 2000` recursive BST collapses with `RecursionError`.
+The benchmarks confirm the trade-off behind Case Study 37. An unbalanced `BST` is simpler and `~2.7x–3.1x` faster on strictly random keys because it skips height tracking and rotations. However, that edge disappears on sorted inputs: by `N = 800`, BST reaches height `800` and runs `13x–15x` slower than AVL, and by `N = 2000` recursive BST fails with `RecursionError`.
 
-Meanwhile, the AVL tree preserves strict balance (`|BF| <= 1`) across all workloads, holds height at `13–15` even at `N = 5000`, runs in consistent `~10 ms` regardless of input ordering, and adds only `~8.3%` traced Python allocation overhead.
+In contrast, `AVLTree` keeps `-1 <= BF <= 1` on every operation, maintains height `13–15` at `N = 5000`, completes all four workloads in a steady `~10 ms`, and adds only `~8.3%` traced memory overhead.
 
-**Recommendation:** For any general-purpose record index where arrival order cannot be guaranteed random—especially indexes receiving sequential IDs or time-ordered keys—**use a self-balancing tree rather than an unbalanced BST**. Between balanced alternatives, AVL's tighter worst-case height bound (`<= 1.44 * log₂(n + 2)`) can benefit lookup-heavy workloads, while Red-Black trees can be advantageous for write-heavy workloads; actual runtime performance depends on implementation overhead and workload characteristics.
+**Recommendation:** For any real-world record index where key order cannot be guaranteed random—such as sequential IDs or timestamped records—**use a self-balancing tree rather than an unbalanced BST**. Between balanced choices, AVL's tighter worst-case height bound (`<= 1.44 * log₂(n + 2)`) can benefit lookup-heavy workloads, while Red-Black trees can suit write-heavy workloads; actual runtime depends on implementation overhead and workload mix.
