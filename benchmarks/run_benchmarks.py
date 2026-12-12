@@ -120,9 +120,10 @@ def execute_ops(tree_cls, ops, verify=False):
 
 def measure_configuration(tree_cls, workload, size):
     """Benchmark one tree, workload, and size across multiple trials.
-    Returns a dictionary of timing statistics, peak memory, height, and status.
+    Returns timing stats, planned/completed trials, memory, height, and status.
     """
     runtimes_ms = []
+    tree_name = "BST" if tree_cls is BST else "AVL"
 
     # Run timed trials cleanly without tracemalloc active so timings stay accurate.
     for trial in range(TRIALS):
@@ -133,12 +134,14 @@ def measure_configuration(tree_cls, workload, size):
             elapsed_ms = (time.perf_counter() - start) * 1000.0
             runtimes_ms.append(elapsed_ms)
         except RecursionError:
-            # Record stack overflow cleanly instead of raising Python's recursion limit.
+            # Record exact completed trials cleanly instead of masking RecursionError.
             return {
-                "tree_type": "BST" if tree_cls is BST else "AVL",
+                "tree_type": tree_name,
                 "workload": workload,
                 "size": size,
-                "trials": TRIALS,
+                "planned_trials": TRIALS,
+                "completed_trials": len(runtimes_ms),
+                "operation_count": "NA",
                 "median_ms": "NA",
                 "mean_ms": "NA",
                 "min_ms": "NA",
@@ -163,10 +166,12 @@ def measure_configuration(tree_cls, workload, size):
         if tracemalloc.is_tracing():
             tracemalloc.stop()
         return {
-            "tree_type": "BST" if tree_cls is BST else "AVL",
+            "tree_type": tree_name,
             "workload": workload,
             "size": size,
-            "trials": TRIALS,
+            "planned_trials": TRIALS,
+            "completed_trials": len(runtimes_ms),
+            "operation_count": "NA",
             "median_ms": "NA",
             "mean_ms": "NA",
             "min_ms": "NA",
@@ -177,10 +182,12 @@ def measure_configuration(tree_cls, workload, size):
         }
 
     return {
-        "tree_type": "BST" if tree_cls is BST else "AVL",
+        "tree_type": tree_name,
         "workload": workload,
         "size": size,
-        "trials": TRIALS,
+        "planned_trials": TRIALS,
+        "completed_trials": len(runtimes_ms),
+        "operation_count": len(ops),
         "median_ms": round(statistics.median(runtimes_ms), 4),
         "mean_ms": round(statistics.mean(runtimes_ms), 4),
         "min_ms": round(min(runtimes_ms), 4),
@@ -199,7 +206,9 @@ def write_csv(rows, path):
         "tree_type",
         "workload",
         "size",
-        "trials",
+        "planned_trials",
+        "completed_trials",
+        "operation_count",
         "median_ms",
         "mean_ms",
         "min_ms",
@@ -357,6 +366,8 @@ def main():
                 rows.append(row)
                 print(
                     f"{row['tree_type']:3s} | {row['workload']:11s} | N={row['size']:4d} | "
+                    f"trials={row['completed_trials']}/{row['planned_trials']} | "
+                    f"ops={str(row['operation_count']):>5s} | "
                     f"median={str(row['median_ms']):>8s} ms | "
                     f"height={str(row['final_height']):>4s} | "
                     f"mem={str(row['peak_memory_kb']):>7s} KiB | "

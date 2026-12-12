@@ -66,7 +66,7 @@ Before benchmarking, the automated `unittest` suite verified every tree rule and
 - **Unit Test Suite (`python3 -m unittest discover -s tests -v`):** **43 passed, 0 failed** (`21` BST tests in `tests/test_bst.py` and `22` AVL tests in `tests/test_avl.py`).
 - **Covered Edge Cases:** Empty tree, single-node tree, ignored duplicates, missing-key search and delete, leaf delete, one-child (left-only and right-only) delete, two-child delete (root and non-root), root delete across all child counts, sorted/reverse-sorted chains, zigzag LR/RL rotations, cascading delete rotations, and invalid-tree detection (wrong order, stale height, balance violation).
 - **Per-Operation Oracle Checks:** Randomized tests of 150–200 mixed steps checked `search()`, `inorder()`, and `is_valid()` against Python's `set` after every single step.
-- **Benchmark Correctness:** Every benchmark setup that finished without hitting `RecursionError` passed both `is_valid()` and the `set` oracle (`PASS` in `reports/benchmark_results.csv`).
+- **Benchmark Correctness:** Every benchmark setup that finished without hitting `RecursionError` completed all `5/5` trials (`completed_trials = 5`) and passed both `is_valid()` and the `set` oracle (`PASS` in `reports/benchmark_results.csv`). The four `sorted_asc` and `sorted_desc` BST runs at `N = 2000, 5000` stopped on the first trial and are explicitly logged as `completed_trials = 0` (`operation_count = NA`, `RecursionError`).
 
 ---
 
@@ -74,27 +74,27 @@ Before benchmarking, the automated `unittest` suite verified every tree rule and
 
 All values below come directly from the measured CSV file `reports/benchmark_results.csv`.
 
-### Table 1: Random and Mixed Workload Runtime Comparison (Median ms across 5 trials)
+### Table 1: Random and Mixed Workload Runtime Comparison (Median ms across 5/5 completed trials)
 
-| Size (N) | Random: BST (ms) | Random: AVL (ms) | Random Ratio (AVL/BST) | Mixed: BST (ms) | Mixed: AVL (ms) | Mixed Ratio (AVL/BST) |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 100 | 0.0472 | 0.1188 | 2.52x | 0.0477 | 0.1370 | 2.87x |
-| 250 | 0.1298 | 0.3298 | 2.54x | 0.1104 | 0.3421 | 3.10x |
-| 500 | 0.2744 | 0.7573 | 2.76x | 0.2520 | 0.7557 | 3.00x |
-| 800 | 0.4843 | 1.3175 | 2.72x | 0.4334 | 1.3043 | 3.01x |
-| 2000 | 1.4887 | 3.9244 | 2.64x | 1.1969 | 3.6802 | 3.07x |
-| 5000 | 4.0141 | 10.8668 | 2.71x | 3.3992 | 10.6203 | 3.12x |
+| Size (N) | Random Ops | Random: BST (ms) | Random: AVL (ms) | Ratio (AVL/BST) | Mixed Ops | Mixed: BST (ms) | Mixed: AVL (ms) | Ratio (AVL/BST) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 200 | 0.0470 | 0.1217 | 2.59x | 150 | 0.0370 | 0.1108 | 2.99x |
+| 250 | 500 | 0.1310 | 0.3490 | 2.66x | 375 | 0.1101 | 0.3360 | 3.05x |
+| 500 | 1000 | 0.2799 | 0.7800 | 2.79x | 750 | 0.2448 | 0.7689 | 3.14x |
+| 800 | 1600 | 0.4835 | 1.3172 | 2.72x | 1200 | 0.4085 | 1.3034 | 3.19x |
+| 2000 | 4000 | 1.4348 | 3.7922 | 2.64x | 3000 | 1.1874 | 3.6409 | 3.07x |
+| 5000 | 10000 | 3.9073 | 10.5417 | 2.70x | 7500 | 3.3518 | 10.6927 | 3.19x |
 
-### Table 2: Ascending and Descending Sorted Workloads (Median ms across 5 trials)
+### Table 2: Ascending and Descending Sorted Workloads (Median ms; 5/5 AVL trials, 0/5 BST at N >= 2000)
 
-| Size (N) | Sorted Asc: BST (ms) | Sorted Asc: AVL (ms) | Asc Speedup (BST/AVL) | Sorted Desc: BST (ms) | Sorted Desc: AVL (ms) | Desc Speedup (BST/AVL) |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 100 | 0.2199 | 0.1202 | 1.83x | 0.1997 | 0.1173 | 1.70x |
-| 250 | 1.4619 | 0.3602 | 4.06x | 1.3033 | 0.3355 | 3.88x |
-| 500 | 6.9728 | 0.7970 | 8.75x | 6.2807 | 0.7428 | 8.46x |
-| 800 | 19.6299 | 1.3421 | 14.63x | 17.2275 | 1.3001 | 13.25x |
-| 2000 | `RecursionError` | 3.7149 | AVL succeeds | `RecursionError` | 3.5555 | AVL succeeds |
-| 5000 | `RecursionError` | 10.2611 | AVL succeeds | `RecursionError` | 9.9769 | AVL succeeds |
+| Size (N) | Ops | Sorted Asc: BST (ms) | Sorted Asc: AVL (ms) | Asc Speedup (BST/AVL) | Sorted Desc: BST (ms) | Sorted Desc: AVL (ms) | Desc Speedup (BST/AVL) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 200 | 0.2643 | 0.1219 | 2.17x | 0.1941 | 0.1150 | 1.69x |
+| 250 | 500 | 1.3972 | 0.3466 | 4.03x | 1.3105 | 0.3356 | 3.90x |
+| 500 | 1000 | 6.7976 | 0.7532 | 9.02x | 6.3308 | 0.7413 | 8.54x |
+| 800 | 1600 | 18.6737 | 1.3117 | 14.24x | 17.1582 | 1.2709 | 13.50x |
+| 2000 | 4000 | `RecursionError` (0/5) | 3.6723 | AVL succeeds | `RecursionError` (0/5) | 3.5867 | AVL succeeds |
+| 5000 | 10000 | `RecursionError` (0/5) | 10.2030 | AVL succeeds | `RecursionError` (0/5) | 9.9418 | AVL succeeds |
 
 ### Table 3: Final Tree Height and Peak Memory Usage (`tracemalloc`)
 
@@ -104,8 +104,8 @@ All values below come directly from the measured CSV file `reports/benchmark_res
 | 250 | 15 | 10 | 250 | 8 | 23.66 | 25.61 |
 | 500 | 18 | 11 | 500 | 9 | 47.03 | 50.94 |
 | 800 | 20 | 11 | 800 | 10 | 75.09 | 81.34 |
-| 2000 | 24 | 14 | `RecursionError` | 11 | 187.62 | 203.25 |
-| 5000 | 30 | 15 | `RecursionError` | 13 | 468.83 | 507.89 |
+| 2000 | 24 | 14 | `NA` (`0/5`) | 11 | 187.62 | 203.25 |
+| 5000 | 30 | 15 | `NA` (`0/5`) | 13 | 468.83 | 507.89 |
 
 ---
 
@@ -113,7 +113,7 @@ All values below come directly from the measured CSV file `reports/benchmark_res
 
 ![BST vs. AVL Runtime Comparison](runtime_comparison.png)
 
-*Figure 1: Median runtime across all four workloads (5 trials). On random and mixed workloads, BST has lower bookkeeping cost (~2.7x–3.1x faster). On sorted inputs, BST grows quadratically and hits `RecursionError` by N = 2000, while AVL scales smoothly as N log N.*
+*Figure 1: Median runtime across all four workloads (5 trials). On random and mixed workloads, BST has lower bookkeeping cost (~2.6x–3.2x faster). On sorted inputs, BST grows quadratically and hits `RecursionError` by N = 2000, while AVL scales smoothly as N log N.*
 
 ![BST vs. AVL Height and Memory Comparison](height_memory_comparison.png)
 
@@ -124,13 +124,13 @@ All values below come directly from the measured CSV file `reports/benchmark_res
 ## 8. Theoretical vs. Observed Complexity Analysis
 
 1. **Sorted Workloads (`Θ(n²)` vs. `Θ(n log n)`):**
-   In `sorted_asc`, growing `N` by `8×` from `100` to `800` makes BST median runtime jump from `0.2199 ms` to `19.6299 ms`—an **89.3×** jump, reflecting quadratic `Θ(n²)` growth (`8² = 64×` plus deep recursion stack overhead). Across the same `8×` size increase, AVL median runtime rises from `0.1202 ms` to `1.3421 ms`—only **11.2×**, matching `Θ(n log n)` growth (`8 × log₂(800) / log₂(100) ≈ 11.6×`).
+   In `sorted_asc`, growing `N` by `8×` from `100` to `800` makes BST median runtime jump from `0.2643 ms` to `18.6737 ms`—a **70.7×** jump, reflecting quadratic `Θ(n²)` growth (`8² = 64×` plus deep recursion stack overhead). Across the same `8×` size increase, AVL median runtime rises from `0.1219 ms` to `1.3117 ms`—only **10.8×**, matching `Θ(n log n)` growth (`8 × log₂(800) / log₂(100) ≈ 11.6×`).
 
 2. **Random and Mixed Workloads (Constant-Factor Trade-off):**
-   *Constant-factor overhead* refers to the extra work done on every single step regardless of input size. On random keys, an unbalanced BST already stays fairly shallow (`height = 30` at `N = 5000`) and avoids calling `_update_height()` or `_rebalance()`. Because of this lower per-call work, BST ran `2.71x` faster than AVL at `N = 5000` on `random` (`4.0141 ms` vs. `10.8668 ms`) and `3.12x` faster on `mixed` (`3.3992 ms` vs. `10.6203 ms`). Meanwhile, AVL stayed within `9.98 ms` to `10.87 ms` across all four workloads at `N = 5000`, showing *input-order independence*.
+   *Constant-factor overhead* refers to the extra work done on every single step regardless of input size. On random keys, an unbalanced BST already stays fairly shallow (`height = 30` at `N = 5000`) and avoids calling `_update_height()` or `_rebalance()`. Because of this lower per-call work, BST ran `2.70x` faster than AVL at `N = 5000` on `random` (`3.9073 ms` vs. `10.5417 ms`) and `3.19x` faster on `mixed` (`3.3518 ms` vs. `10.6927 ms`). Meanwhile, AVL stayed within `9.94 ms` to `10.69 ms` across all four workloads at `N = 5000`, showing *input-order independence*.
 
 3. **No Universal Winner:**
-   Neither tree wins on every workload. An unbalanced BST is faster when inputs are reliably random, whereas AVL prevents worst-case collapse and runs `13.3x–14.6x` faster once sorted inputs appear at `N = 800`.
+   Neither tree wins on every workload. An unbalanced BST is faster when inputs are reliably random, whereas AVL prevents worst-case collapse and runs `13.5x–14.2x` faster once sorted inputs appear at `N = 800`.
 
 ---
 

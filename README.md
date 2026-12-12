@@ -29,6 +29,8 @@ balanced-tree-performance/
 │   ├── algorithm_design.pdf     # Exported PDF of algorithm design document
 │   ├── benchmark_report.md      # 5–7 page analysis report with actual results
 │   ├── benchmark_report.pdf     # Exported 5–7 page PDF of benchmark report
+│   ├── project_report.md        # Complete standalone MCA case study project report
+│   ├── project_report.pdf       # Exported PDF of complete project report
 │   ├── benchmark_results.csv    # Raw measured outputs (48 configurations)
 │   ├── runtime_comparison.png   # 4-workload median runtime graph
 │   └── height_memory_comparison.png
@@ -37,6 +39,7 @@ balanced-tree-performance/
 
 ## Documents & Submission Deliverables
 
+- **Project Report (Complete):** [project_report.md](reports/project_report.md) | [project_report.pdf](reports/project_report.pdf)
 - **Algorithm Design:** [algorithm_design.md](reports/algorithm_design.md) | [algorithm_design.pdf](reports/algorithm_design.pdf)
 - **Benchmark & Analysis Report:** [benchmark_report.md](reports/benchmark_report.md) | [benchmark_report.pdf](reports/benchmark_report.pdf)
 - **Raw Benchmark CSV & Graphs:** [benchmark_results.csv](reports/benchmark_results.csv), [runtime_comparison.png](reports/runtime_comparison.png), [height_memory_comparison.png](reports/height_memory_comparison.png)
@@ -76,6 +79,6 @@ This script runs 5 repeated trials for each configuration across `N ∈ {100, 25
 ## Summary of Results
 
 - **Unit Tests:** **21 BST tests + 22 AVL tests = 43 tests** pass, 0 failures.
-- **Random & Mixed Workloads (`N = 5000`):** Unbalanced `BST` runs ~2.7x–3.1x faster (`4.01 ms` vs. `10.87 ms` random; `3.40 ms` vs. `10.62 ms` mixed) because it skips height updates and balance checks.
-- **Sorted Workloads (`N = 800`):** Unbalanced `BST` becomes a single chain of height `800` and slows down to `19.63 ms` (ascending) / `17.23 ms` (descending). `AVLTree` finishes in `1.34 ms` / `1.30 ms` (**14.6x / 13.3x faster**) with height `10`.
-- **Scalability (`N >= 2000` sorted):** Recursive `BST` hits `RecursionError`, while `AVLTree` completes `N = 5000` in `~10.0–10.3 ms` at height `13` with only `+8.3%` extra traced memory.
+- **Random & Mixed Workloads (`N = 5000`):** Unbalanced `BST` runs ~2.7x–3.2x faster (`3.91 ms` vs. `10.54 ms` random; `3.35 ms` vs. `10.69 ms` mixed) because it skips height updates and balance checks.
+- **Sorted Workloads (`N = 800`):** Unbalanced `BST` becomes a single chain of height `800` and slows down to `18.67 ms` (ascending) / `17.16 ms` (descending). `AVLTree` finishes in `1.31 ms` / `1.27 ms` (**14.2x / 13.5x faster**) with height `10`.
+- **Scalability (`N >= 2000` sorted):** Recursive `BST` stops on trial 0 with `RecursionError` (`0/5` completed trials), while `AVLTree` completes all `5/5` trials at `N = 5000` in `~9.9–10.2 ms` at height `13` with only `+8.3%` extra traced memory.
