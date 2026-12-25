@@ -33,6 +33,7 @@ balanced-tree-performance/
 │   ├── benchmark_report.pdf     # Exported 5–7 page PDF of benchmark report
 │   ├── project_report.md        # Complete standalone MCA case study project report
 │   ├── project_report.pdf       # Exported PDF of complete project report
+│   ├── source_code.pdf          # Formatted PDF of main code, tests, and outputs
 │   ├── benchmark_results.csv    # Raw measured outputs (48 configurations)
 │   ├── runtime_comparison.png   # 4-workload median runtime graph
 │   └── height_memory_comparison.png
@@ -42,6 +43,7 @@ balanced-tree-performance/
 ## Documents & Submission Deliverables
 
 - **Project Report (Complete):** [project_report.md](reports/project_report.md) | [project_report.pdf](reports/project_report.pdf)
+- **Source Code & Tests PDF:** [source_code.pdf](reports/source_code.pdf)
 - **Algorithm Design:** [algorithm_design.md](reports/algorithm_design.md) | [algorithm_design.pdf](reports/algorithm_design.pdf)
 - **Benchmark & Analysis Report:** [benchmark_report.md](reports/benchmark_report.md) | [benchmark_report.pdf](reports/benchmark_report.pdf)
 - **Raw Benchmark CSV & Graphs:** [benchmark_results.csv](reports/benchmark_results.csv), [runtime_comparison.png](reports/runtime_comparison.png), [height_memory_comparison.png](reports/height_memory_comparison.png)
