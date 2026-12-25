@@ -18,7 +18,7 @@
 
 A dynamic record index supports frequent searches, insertions, and deletions over unique keys. An ordinary Binary Search Tree (BST) handles random key streams efficiently in expected `O(log n)` time, yet degrades to a linear chain of height `n` (`Θ(n)` per operation, `Θ(n²)` total build cost) whenever keys arrive in sorted order. This project compares an unbalanced recursive `BST` baseline against a self-balancing `AVLTree` in Python across four workloads (random, ascending sorted, descending sorted, and mixed updates/lookups) and six input sizes (`N = 100` to `5000`).
 
-All 43 unit tests (`21` BST tests and `22` AVL tests) and independent Python `set` oracle checks passed. On strictly random and mixed inputs (`N = 5000`), the unbalanced `BST` ran `2.70x–3.19x` faster (`3.91 ms` and `3.35 ms` vs. `10.54 ms` and `10.69 ms` for AVL) because it skips height tracking and rotations. On sorted inputs, however, `BST` degraded quadratically (`18.67 ms` ascending and `17.16 ms` descending at `N = 800`, `14.24x` and `13.50x` slower than AVL) and stopped on the first trial with `RecursionError` (`0/5` completed trials) at `N >= 2000`. In contrast, `AVLTree` kept height strictly bounded at `13–15` across all workloads at `N = 5000`, completed all `5/5` trials in `9.94–10.69 ms`, and added only `8.3%` extra traced Python memory (`~8 bytes` per node).
+All 43 unit tests (`21` BST tests and `22` AVL tests) and independent Python `set` oracle checks passed. On strictly random and mixed inputs (`N = 5000`), the unbalanced `BST` ran `2.21x–3.13x` faster (`4.74 ms` and `3.39 ms` vs. `10.47 ms` and `10.60 ms` for AVL) because it skips height tracking and rotations. On sorted inputs, however, `BST` degraded quadratically (`17.94 ms` ascending and `17.61 ms` descending at `N = 800`, `13.79x` and `13.53x` slower than AVL) and stopped on the first trial with `RecursionError` (`0/5` completed trials) at `N >= 2000`. In contrast, `AVLTree` kept height strictly bounded at `13–15` across all workloads at `N = 5000`, completed all `5/5` trials in `9.97–10.60 ms`, and added only `8.3%` extra traced Python memory (`~8 bytes` per node).
 
 ---
 
@@ -205,21 +205,21 @@ LL (Right Rotation):      RR (Left Rotation):       LR (Left then Right):       
 
 | Size (N) | Random Ops | Random BST (ms) | Random AVL (ms) | Ratio (AVL/BST) | Mixed Ops | Mixed BST (ms) | Mixed AVL (ms) | Ratio (AVL/BST) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 100 | 200 | 0.0470 | 0.1217 | 2.59x | 150 | 0.0370 | 0.1108 | 2.99x |
-| 250 | 500 | 0.1310 | 0.3490 | 2.66x | 375 | 0.1101 | 0.3360 | 3.05x |
-| 500 | 1000 | 0.2799 | 0.7800 | 2.79x | 750 | 0.2448 | 0.7689 | 3.14x |
-| 800 | 1600 | 0.4835 | 1.3172 | 2.72x | 1200 | 0.4085 | 1.3034 | 3.19x |
-| 2000 | 4000 | 1.4348 | 3.7922 | 2.64x | 3000 | 1.1874 | 3.6409 | 3.07x |
-| 5000 | 10000 | 3.9073 | 10.5417 | 2.70x | 7500 | 3.3518 | 10.6927 | 3.19x |
+| 100 | 200 | 0.0479 | 0.1137 | 2.37x | 150 | 0.0378 | 0.1109 | 2.93x |
+| 250 | 500 | 0.1239 | 0.3364 | 2.72x | 375 | 0.1124 | 0.3404 | 3.03x |
+| 500 | 1000 | 0.3036 | 0.7634 | 2.51x | 750 | 0.2392 | 0.7500 | 3.14x |
+| 800 | 1600 | 0.4828 | 1.3083 | 2.71x | 1200 | 0.4321 | 1.2920 | 2.99x |
+| 2000 | 4000 | 1.5139 | 3.7967 | 2.51x | 3000 | 1.2172 | 3.7320 | 3.07x |
+| 5000 | 10000 | 4.7371 | 10.4703 | 2.21x | 7500 | 3.3897 | 10.5979 | 3.13x |
 
 | Size (N) | Ops | Sorted Asc BST (ms) | Sorted Asc AVL (ms) | Asc Speedup | Sorted Desc BST (ms) | Sorted Desc AVL (ms) | Desc Speedup | Height (Rand BST/AVL) | Height (Asc BST/AVL) | Peak Mem (Rand BST/AVL KiB) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: | :---: | :---: |
-| 100 | 200 | 0.2643 | 0.1219 | 2.17x | 0.1941 | 0.1150 | 1.69x | 12 / 8 | 100 / 7 | 9.66 / 10.44 |
-| 250 | 500 | 1.3972 | 0.3466 | 4.03x | 1.3105 | 0.3356 | 3.90x | 15 / 10 | 250 / 8 | 23.66 / 25.61 |
-| 500 | 1000 | 6.7976 | 0.7532 | 9.02x | 6.3308 | 0.7413 | 8.54x | 18 / 11 | 500 / 9 | 47.03 / 50.94 |
-| 800 | 1600 | 18.6737 | 1.3117 | 14.24x | 17.1582 | 1.2709 | 13.50x | 20 / 11 | 800 / 10 | 75.09 / 81.34 |
-| 2000 | 4000 | `RecursionError` (`0/5`) | 3.6723 | AVL succeeds | `RecursionError` (`0/5`) | 3.5867 | AVL succeeds | 24 / 14 | `NA` / 11 | 187.62 / 203.25 |
-| 5000 | 10000 | `RecursionError` (`0/5`) | 10.2030 | AVL succeeds | `RecursionError` (`0/5`) | 9.9418 | AVL succeeds | 30 / 15 | `NA` / 13 | 468.83 / 507.89 |
+| 100 | 200 | 0.2062 | 0.1184 | 1.74x | 0.1925 | 0.1215 | 1.58x | 12 / 8 | 100 / 7 | 9.66 / 10.44 |
+| 250 | 500 | 1.4553 | 0.3498 | 4.16x | 1.3190 | 0.3277 | 4.03x | 15 / 10 | 250 / 8 | 23.66 / 25.61 |
+| 500 | 1000 | 6.6027 | 0.7520 | 8.78x | 6.4617 | 0.7452 | 8.67x | 18 / 11 | 500 / 9 | 47.03 / 50.94 |
+| 800 | 1600 | 17.9370 | 1.3008 | 13.79x | 17.6130 | 1.3020 | 13.53x | 20 / 11 | 800 / 10 | 75.09 / 81.34 |
+| 2000 | 4000 | `RecursionError` (`0/5`) | 3.7255 | AVL succeeds | `RecursionError` (`0/5`) | 3.5720 | AVL succeeds | 24 / 14 | `NA` / 11 | 187.62 / 203.25 |
+| 5000 | 10000 | `RecursionError` (`0/5`) | 10.2793 | AVL succeeds | `RecursionError` (`0/5`) | 9.9730 | AVL succeeds | 30 / 15 | `NA` / 13 | 468.83 / 507.89 |
 
 ---
 
@@ -227,7 +227,7 @@ LL (Right Rotation):      RR (Left Rotation):       LR (Left then Right):       
 
 ![BST vs. AVL Runtime Comparison](runtime_comparison.png)
 
-*Figure 1: Median runtime across all four workloads. On random and mixed workloads, BST is ~2.6x–3.2x faster due to lower per-node overhead. On sorted ascending and descending inputs, BST scales quadratically and fails with `RecursionError` (`0/5` trials) at `N >= 2000`, while AVL maintains steady `O(n log n)` scaling.*
+*Figure 1: Median runtime across all four workloads. On random and mixed workloads, BST is ~2.2x–3.1x faster due to lower per-node overhead. On sorted ascending and descending inputs, BST scales quadratically and fails with `RecursionError` (`0/5` trials) at `N >= 2000`, while AVL maintains steady `O(n log n)` scaling.*
 
 ![BST vs. AVL Height and Memory Comparison](height_memory_comparison.png)
 
@@ -237,8 +237,8 @@ LL (Right Rotation):      RR (Left Rotation):       LR (Left then Right):       
 
 ## 12. Theoretical vs. Observed Complexity
 
-- **Sorted Workloads (`Θ(n²)` vs. `Θ(n log n)`):** Increasing `N` by `8×` (`100` -> `800`) increased BST `sorted_asc` runtime by `70.7×` (`0.2643 ms` -> `18.6737 ms`), matching quadratic scaling (`8² = 64×` plus recursion depth cost). Over the same `8×` increase, AVL grew by only `10.8×` (`0.1219 ms` -> `1.3117 ms`), closely tracking `Θ(n log n)` (`8 * log₂(800) / log₂(100) ≈ 11.6×`).
-- **Random & Mixed Workloads (Constant Factors):** Random BST naturally stays logarithmic (`height = 30` at `N = 5000`) without paying `_update_height()` or `_rebalance()` costs, making BST `2.70x` faster on `random` and `3.19x` faster on `mixed` at `N = 5000`. AVL completed all four workloads at `N = 5000` within `9.94–10.69 ms`, confirming input-order independence.
+- **Sorted Workloads (`Θ(n²)` vs. `Θ(n log n)`):** Increasing `N` by `8×` (`100` -> `800`) increased BST `sorted_asc` runtime by `87.0×` (`0.2062 ms` -> `17.9370 ms`), matching quadratic scaling (`8² = 64×` plus recursion depth cost). Over the same `8×` increase, AVL grew by only `11.0×` (`0.1184 ms` -> `1.3008 ms`), closely tracking `Θ(n log n)` (`8 * log₂(800) / log₂(100) ≈ 11.6×`).
+- **Random & Mixed Workloads (Constant Factors):** Random BST naturally stays logarithmic (`height = 30` at `N = 5000`) without paying `_update_height()` or `_rebalance()` costs, making BST `2.21x` faster on `random` (`4.7371 ms` vs. `10.4703 ms`, reflecting one `8.8572 ms` trial variance) and `3.13x` faster on `mixed` (`3.3897 ms` vs. `10.5979 ms`) at `N = 5000`. AVL completed all four workloads at `N = 5000` within `9.97–10.60 ms`, confirming input-order independence.
 
 ---
 

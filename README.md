@@ -21,6 +21,8 @@ balanced-tree-performance/
 │   └── test_avl.py              # AVL rotation, edge-case, stress, and oracle tests
 ├── benchmarks/
 │   └── run_benchmarks.py        # Reproducible timing, memory, height, and graph runner
+├── examples/
+│   └── demo.py                  # Side-by-side practical BST vs. AVL demo
 ├── presentation/
 │   ├── presentation.pptx        # 4-slide presentation deck
 │   └── presentation.pdf         # Exported 4-page presentation PDF
@@ -68,6 +70,27 @@ pip install matplotlib
 python3 -m unittest discover -s tests -v
 ```
 
+### Run Practical Demo (with Expected Output)
+
+```bash
+python3 examples/demo.py
+```
+
+Expected output:
+
+```text
+BST: [20, 30, 40, 50, 60, 70, 80]
+AVL: [20, 30, 40, 50, 60, 70, 80]
+BST height: 3
+AVL height: 3
+BST search 40: True
+AVL search 40: True
+BST after deletion: [20, 40, 50, 60, 70, 80]
+AVL after deletion: [20, 40, 50, 60, 70, 80]
+BST valid: True
+AVL valid: True
+```
+
 ### Run Reproducible Benchmarks
 
 ```bash
@@ -79,6 +102,6 @@ This script runs 5 repeated trials for each configuration across `N ∈ {100, 25
 ## Summary of Results
 
 - **Unit Tests:** **21 BST tests + 22 AVL tests = 43 tests** pass, 0 failures.
-- **Random & Mixed Workloads (`N = 5000`):** Unbalanced `BST` runs ~2.7x–3.2x faster (`3.91 ms` vs. `10.54 ms` random; `3.35 ms` vs. `10.69 ms` mixed) because it skips height updates and balance checks.
-- **Sorted Workloads (`N = 800`):** Unbalanced `BST` becomes a single chain of height `800` and slows down to `18.67 ms` (ascending) / `17.16 ms` (descending). `AVLTree` finishes in `1.31 ms` / `1.27 ms` (**14.2x / 13.5x faster**) with height `10`.
-- **Scalability (`N >= 2000` sorted):** Recursive `BST` stops on trial 0 with `RecursionError` (`0/5` completed trials), while `AVLTree` completes all `5/5` trials at `N = 5000` in `~9.9–10.2 ms` at height `13` with only `+8.3%` extra traced memory.
+- **Random & Mixed Workloads (`N = 5000`):** Unbalanced `BST` runs ~2.2x–3.1x faster (`4.74 ms` vs. `10.47 ms` random; `3.39 ms` vs. `10.60 ms` mixed) because it skips height updates and balance checks.
+- **Sorted Workloads (`N = 800`):** Unbalanced `BST` becomes a single chain of height `800` and slows down to `17.94 ms` (ascending) / `17.61 ms` (descending). `AVLTree` finishes in `1.30 ms` / `1.30 ms` (**13.8x / 13.5x faster**) with height `10`.
+- **Scalability (`N >= 2000` sorted):** Recursive `BST` stops on trial 0 with `RecursionError` (`0/5` completed trials), while `AVLTree` completes all `5/5` trials at `N = 5000` in `~10.0–10.3 ms` at height `13` with only `+8.3%` extra traced memory.
